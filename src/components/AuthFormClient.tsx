@@ -17,7 +17,6 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
-import { BRANDS, BRAND_ORDER, MAIN_BRAND } from '@/data/seed';
 import { useMarketplace } from './MarketplaceContext';
 
 function computePasswordStrength(pwd: string): { label: string; score: number; color: string } {
@@ -36,7 +35,7 @@ function computePasswordStrength(pwd: string): { label: string; score: number; c
 
 export function AuthFormClient({ mode }: { mode: 'login' | 'register' }) {
   const router = useRouter();
-  const { refreshAuth, notify } = useMarketplace();
+  const { branding, brands, refreshAuth, notify } = useMarketplace();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -94,7 +93,9 @@ export function AuthFormClient({ mode }: { mode: 'login' | 'register' }) {
       notify(
         mode === 'login'
           ? `Bon retour, ${data.user?.fullName ?? 'chère cliente'} !`
-          : `Bienvenue chez Rak'ne, ${data.user?.fullName ?? ''} !`
+          : branding.showName && branding.name
+            ? `Bienvenue chez ${branding.name}, ${data.user?.fullName ?? ''} !`
+            : `Bienvenue, ${data.user?.fullName ?? ''} !`
       );
       router.push(data.user?.role === 'admin' ? '/admin' : '/compte');
       router.refresh();
@@ -123,26 +124,41 @@ export function AuthFormClient({ mode }: { mode: 'login' | 'register' }) {
           />
           <div className="auth-visual-scrim" />
           <div className="auth-visual-content">
-            <div className="auth-main-logo-pill">
-              <img src={MAIN_BRAND.logo} alt={MAIN_BRAND.fullName} />
-            </div>
+            {branding.showLogo && (
+              <div className="auth-main-logo-pill">
+                <img src={branding.logo} alt={branding.fullName || 'Logo'} />
+              </div>
+            )}
             <span className="ux-brand-chip" style={{ background: 'rgba(201, 165, 106, 0.2)', color: '#E2C48B' }}>
               <Crown size={12} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-              Compte Unique Rak&apos;ne — Belle Allure
+              {branding.showName && branding.fullName
+                ? `Compte Unique ${branding.fullName}`
+                : 'Compte Unique'}
             </span>
             <h2>
               {mode === 'login'
                 ? 'Retrouvez vos 4 univers & vos commandes'
-                : "Rejoignez la Maison Rak'ne en 30 secondes"}
+                : branding.showName && branding.name
+                  ? `Rejoignez la Maison ${branding.name} en 30 secondes`
+                  : 'Rejoignez notre Maison en 30 secondes'}
             </h2>
             <p>
               Un seul identifiant pour commander sur Rak&apos;Essence, Rak&apos;hair, Mô Sandales
               et Vos Épices 100% BIO, cumuler vos points fidélité et suivre chaque livraison.
             </p>
-            <div className="auth-brand-logos" aria-label="Nos 4 marques">
-              {BRAND_ORDER.map((b) => (
-                <span key={b} className={`auth-brand-logo is-${b}`} title={BRANDS[b].name}>
-                  <img src={BRANDS[b].logo} alt={BRANDS[b].name} />
+            <div className="auth-brand-logos" aria-label={`Nos ${brands.length} marques`}>
+              {brands.map((brand) => (
+                <span
+                  key={brand.id}
+                  className={`auth-brand-logo is-${brand.id}`}
+                  title={brand.name}
+                  style={!brand.logo ? { background: brand.color, color: '#fff' } : undefined}
+                >
+                  {brand.logo ? (
+                    <img src={brand.logo} alt={brand.name} />
+                  ) : (
+                    <b style={{ fontSize: 12 }}>{brand.shortName.slice(0, 2).toUpperCase()}</b>
+                  )}
                 </span>
               ))}
             </div>

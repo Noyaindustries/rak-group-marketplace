@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, Check, Clock, Copy, Flame, Gift, Sparkles, Tag } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
 import { useMarketplace } from '@/components/MarketplaceContext';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { formatFcfa } from '@/lib/pricing';
 import type { FlashSale, Product, Promotion, StoreSettings } from '@/lib/types';
 
@@ -31,7 +31,7 @@ export function OffersClient({
   promotions: Promotion[];
   settings: StoreSettings;
 }) {
-  const { notify } = useMarketplace();
+  const { notify, brandMap } = useMarketplace();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(Date.now());
 
@@ -141,7 +141,7 @@ export function OffersClient({
                   <div>
                     <span className="tag limited" style={{ position: 'static', display: 'inline-block', marginBottom: 8 }}>
                       −{flash.discountPercent} % ·{' '}
-                      {flash.brand === 'all' ? 'Multi-marques' : BRANDS[flash.brand].name}
+                      {flash.brand === 'all' ? 'Multi-marques' : getBrandOrFallback(flash.brand, brandMap).name}
                     </span>
                     <h3 style={{ fontSize: 'clamp(20px, 4vw, 30px)' }}>{flash.name}</h3>
                   </div>
@@ -184,13 +184,13 @@ export function OffersClient({
             const promoImg =
               promo.scope === 'all'
                 ? '/images/products/e5.png'
-                : BRANDS[promo.scope].cover;
+                : getBrandOrFallback(promo.scope, brandMap).cover;
             return (
               <div key={promo.id} className="offers-promo-card">
                 <div className="offers-promo-media">
                   <img src={promoImg} alt={promo.name} />
                   <span className="pill">
-                    {promo.scope === 'all' ? 'Tout le groupe' : BRANDS[promo.scope].name}
+                    {promo.scope === 'all' ? 'Tout le groupe' : getBrandOrFallback(promo.scope, brandMap).name}
                   </span>
                 </div>
                 <div className="offers-promo-body">

@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { useMarketplace } from '@/components/MarketplaceContext';
+import { getBrandOrFallback } from '@/lib/brands';
 import { formatFcfa } from '@/lib/pricing';
 import { filterAndSortMarketplaceProducts, type MarketplaceSort } from '@/lib/search';
 import type { BrandId, Product } from '@/lib/types';
@@ -16,6 +17,7 @@ export function SearchCatalogClient({
   products: Product[];
   initialQuery?: string;
 }) {
+  const { brands: availableBrands, brandMap } = useMarketplace();
   const [q, setQ] = useState(initialQuery);
   const [brands, setBrands] = useState<BrandId[]>([]);
   const [onlyNew, setOnlyNew] = useState(false);
@@ -46,18 +48,22 @@ export function SearchCatalogClient({
 
   const results = useMemo(
     () =>
-      filterAndSortMarketplaceProducts(products, {
-        q,
-        brands,
-        onlyNew,
-        onlyLimited,
-        onlyPromo,
-        onlyInStock,
-        onlyGifts,
-        maxPrice,
-        sort,
-      }),
-    [products, q, brands, onlyNew, onlyLimited, onlyPromo, onlyInStock, onlyGifts, maxPrice, sort]
+      filterAndSortMarketplaceProducts(
+        products,
+        {
+          q,
+          brands,
+          onlyNew,
+          onlyLimited,
+          onlyPromo,
+          onlyInStock,
+          onlyGifts,
+          maxPrice,
+          sort,
+        },
+        brandMap
+      ),
+    [products, q, brands, onlyNew, onlyLimited, onlyPromo, onlyInStock, onlyGifts, maxPrice, sort, brandMap]
   );
 
   const hasActiveFilters =
@@ -75,7 +81,7 @@ export function SearchCatalogClient({
       <div className="page-title">
         <h1>{q.trim() ? `Résultats pour « ${q.trim()} »` : 'Explorer toute la Maison'}</h1>
         <p className="muted">
-          {results.length} création{results.length > 1 ? 's' : ''} sur les trois univers
+          {results.length} création{results.length > 1 ? 's' : ''} sur nos {availableBrands.length} univers
         </p>
       </div>
 
@@ -101,14 +107,14 @@ export function SearchCatalogClient({
 
           <div className="filter-group">
             <h4>Univers</h4>
-            {BRAND_ORDER.map((b) => (
-              <label key={b} className="check">
+            {availableBrands.map((brand) => (
+              <label key={brand.id} className="check">
                 <input
                   type="checkbox"
-                  checked={brands.includes(b)}
-                  onChange={() => toggleBrand(b)}
+                  checked={brands.includes(brand.id)}
+                  onChange={() => toggleBrand(brand.id)}
                 />
-                <span style={{ color: BRANDS[b].color, fontWeight: 500 }}>{BRANDS[b].name}</span>
+                <span style={{ color: brand.color, fontWeight: 500 }}>{brand.name}</span>
               </label>
             ))}
           </div>
@@ -194,7 +200,7 @@ export function SearchCatalogClient({
                   className="active-filter-chip"
                   onClick={() => toggleBrand(b)}
                 >
-                  {BRANDS[b].name} <X size={13} />
+                  {getBrandOrFallback(b, brandMap).name} <X size={13} />
                 </button>
               ))}
               {onlyNew && (
@@ -261,23 +267,25 @@ export function SearchCatalogClient({
               </button>
             </div>
           ) : groupByBrand && sort === 'relevance' ? (
-            BRAND_ORDER.filter((b) => results.some((p) => p.brand === b)).map((b) => (
-              <section key={b} style={{ marginBottom: 42 }}>
-                <div className="section-head" style={{ marginBottom: 16 }}>
-                  <h2 style={{ fontSize: 'clamp(22px, 3.6vw, 30px)', color: BRANDS[b].color }}>{BRANDS[b].name}</h2>
-                  <Link className="link" href={`/marques/${b}`}>
-                    Voir tout l&apos;univers →
-                  </Link>
-                </div>
-                <div className="grid">
-                  {results
-                    .filter((p) => p.brand === b)
-                    .map((p) => (
-                      <ProductCard key={p.id} product={p} />
-                    ))}
-                </div>
-              </section>
-            ))
+            availableBrands
+              .filter((brand) => results.some((p) => p.brand === brand.id))
+              .map((brand) => (
+                <section key={brand.id} style={{ marginBottom: 42 }}>
+                  <div className="section-head" style={{ marginBottom: 16 }}>
+                    <h2 style={{ fontSize: 'clamp(22px, 3.6vw, 30px)', color: brand.color }}>{brand.name}</h2>
+                    <Link className="link" href={`/marques/${brand.id}`}>
+                      Voir tout l&apos;univers →
+                    </Link>
+                  </div>
+                  <div className="grid">
+                    {results
+                      .filter((p) => p.brand === brand.id)
+                      .map((p) => (
+                        <ProductCard key={p.id} product={p} />
+                      ))}
+                  </div>
+                </section>
+              ))
           ) : (
             <div className="grid">
               {results.map((p) => (

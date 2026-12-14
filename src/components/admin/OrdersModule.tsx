@@ -10,7 +10,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { downloadCsv, orderMatchesBrand, toCsv } from '@/lib/admin-helpers';
 import { formatFcfa } from '@/lib/pricing';
 import type {
@@ -135,7 +135,7 @@ export function OrdersModule({
       `${o.city} (${o.country})`,
       o.ship,
       o.pay,
-      o.breakdown.map((b) => `${BRANDS[b.brand].name}:${b.net}`).join(' | '),
+      o.breakdown.map((b) => `${getBrandOrFallback(b.brand, db.brands).name}:${b.net}`).join(' | '),
       o.subTotal,
       o.lookDiscount,
       o.promoDiscount,
@@ -255,11 +255,11 @@ export function OrdersModule({
                         key={b.brand}
                         className="bo-pill"
                         style={{
-                          background: BRANDS[b.brand].soft,
-                          color: BRANDS[b.brand].color,
+                          background: getBrandOrFallback(b.brand, db.brands).soft,
+                          color: getBrandOrFallback(b.brand, db.brands).color,
                         }}
                       >
-                        {BRANDS[b.brand].name} · {formatFcfa(b.net)}
+                        {getBrandOrFallback(b.brand, db.brands).name} · {formatFcfa(b.net)}
                       </span>
                     ))}
                   </div>
@@ -426,12 +426,12 @@ export function OrdersModule({
                         <span
                           className="bo-pill"
                           style={{
-                            background: BRANDS[item.brand].soft,
-                            color: BRANDS[item.brand].color,
+                            background: getBrandOrFallback(item.brand, db.brands).soft,
+                            color: getBrandOrFallback(item.brand, db.brands).color,
                             marginRight: 6,
                           }}
                         >
-                          {BRANDS[item.brand].name}
+                          {getBrandOrFallback(item.brand, db.brands).name}
                         </span>
                         <b>{item.name}</b>
                         <div className="muted" style={{ fontSize: 12 }}>
@@ -538,8 +538,8 @@ export function OrdersModule({
                   <tbody>
                     {selectedOrder.breakdown.map((b) => (
                       <tr key={b.brand}>
-                        <td style={{ color: BRANDS[b.brand].color, fontWeight: 600 }}>
-                          {BRANDS[b.brand].name}
+                        <td style={{ color: getBrandOrFallback(b.brand, db.brands).color, fontWeight: 600 }}>
+                          {getBrandOrFallback(b.brand, db.brands).name}
                         </td>
                         <td>{formatFcfa(b.gross)}</td>
                         <td>−{formatFcfa(b.discountShare)}</td>
@@ -686,7 +686,7 @@ export function OrdersModule({
               <tbody>
                 {selectedOrder.items.map((item, idx) => (
                   <tr key={idx}>
-                    <td>{BRANDS[item.brand].name}</td>
+                    <td>{getBrandOrFallback(item.brand, db.brands).name}</td>
                     <td>
                       <b>{item.name}</b>
                     </td>

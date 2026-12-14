@@ -18,7 +18,7 @@ import {
   Sparkles,
   Truck,
 } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import {
   FREE_SHIPPING_THRESHOLD,
   defaultSelection,
@@ -111,7 +111,7 @@ export function InteractiveRitualBuilder({
   products: Product[];
   lookDiscountRate: number;
 }) {
-  const { addToCart, openCartDrawer, notify } = useMarketplace();
+  const { addToCart, openCartDrawer, notify, brandMap } = useMarketplace();
   const [selectedSlug, setSelectedSlug] = useState<string>(looks[0]?.slug ?? 'soiree');
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -127,13 +127,13 @@ export function InteractiveRitualBuilder({
     const essence = (activeLook && byId.get(activeLook.essenceId)) || fallbackEssence;
     const sandale = (activeLook && byId.get(activeLook.sandaleId)) || fallbackSandale;
     return [
-      { step: '01', zone: 'La Tête', brand: BRANDS.hair, product: hair },
-      { step: '02', zone: 'Le Sillage', brand: BRANDS.essence, product: essence },
-      { step: '03', zone: 'Les Pieds', brand: BRANDS.sandale, product: sandale },
-    ].filter((item): item is { step: string; zone: string; brand: (typeof BRANDS)['hair']; product: Product } =>
+      { step: '01', zone: 'La Tête', brand: getBrandOrFallback('hair', brandMap), product: hair },
+      { step: '02', zone: 'Le Sillage', brand: getBrandOrFallback('essence', brandMap), product: essence },
+      { step: '03', zone: 'Les Pieds', brand: getBrandOrFallback('sandale', brandMap), product: sandale },
+    ].filter((item): item is { step: string; zone: string; brand: ReturnType<typeof getBrandOrFallback>; product: Product } =>
       Boolean(item.product)
     );
-  }, [activeLook, byId, fallbackEssence, fallbackHair, fallbackSandale]);
+  }, [activeLook, byId, fallbackEssence, fallbackHair, fallbackSandale, brandMap]);
 
   const rawTotal = ritualItems.reduce(
     (sum, entry) => sum + unitPrice(entry.product, defaultSelection(entry.product)),
@@ -280,7 +280,7 @@ export function InteractiveRitualBuilder({
  * 3. LIMITED EDITIONS & PRESTIGE SPOTLIGHT
  * ========================================================================== */
 export function LimitedEditionsSpotlight({ products }: { products: Product[] }) {
-  const { addToCart, openCartDrawer } = useMarketplace();
+  const { addToCart, openCartDrawer, brandMap } = useMarketplace();
 
   const featuredList = useMemo(() => {
     const priorityIds = ['s5', 'e5', 'h1', 's6'];
@@ -303,7 +303,7 @@ export function LimitedEditionsSpotlight({ products }: { products: Product[] }) 
 
   if (!activeProduct) return null;
 
-  const brand = BRANDS[activeProduct.brand];
+  const brand = getBrandOrFallback(activeProduct.brand, brandMap);
   const bg = activeProduct.bg ?? brand.bg;
   const sel = defaultSelection(activeProduct);
   const currentPrice = unitPrice(activeProduct, sel);
@@ -396,7 +396,7 @@ export function LimitedEditionsSpotlight({ products }: { products: Product[] }) 
 
             <div className="home-limited-picker">
               {featuredList.map((p) => {
-                const b = BRANDS[p.brand];
+                const b = getBrandOrFallback(p.brand, brandMap);
                 const pBg = p.bg ?? b.bg;
                 const isSelected = p.id === activeProduct.id;
                 return (
@@ -456,7 +456,7 @@ export function SavoirFaireBentoSection() {
               <img src="/images/brands/essence.png" alt="Parfumerie Rak'Essence" />
               <div className="home-bento-overlay" />
               <div className="home-bento-content">
-                <span className="home-bento-tag" style={{ background: BRANDS.essence.color }}>
+                <span className="home-bento-tag" style={{ background: getBrandOrFallback('essence').color }}>
                   Rak&apos;Essence
                 </span>
                 <h3>Sillages haute concentration</h3>
@@ -474,7 +474,7 @@ export function SavoirFaireBentoSection() {
               <img src="/images/brands/hair.png" alt="Coiffures Rak'hair" />
               <div className="home-bento-overlay" />
               <div className="home-bento-content">
-                <span className="home-bento-tag" style={{ background: BRANDS.hair.color }}>
+                <span className="home-bento-tag" style={{ background: getBrandOrFallback('hair').color }}>
                   Rak&apos;hair · Service Conseil
                 </span>
                 <h3>Longueur &amp; densité certifiées</h3>
@@ -495,7 +495,7 @@ export function SavoirFaireBentoSection() {
               <img src="/images/brands/sandale.png" alt="Chaussures Mô Sandales" />
               <div className="home-bento-overlay" />
               <div className="home-bento-content">
-                <span className="home-bento-tag" style={{ background: BRANDS.sandale.color }}>
+                <span className="home-bento-tag" style={{ background: getBrandOrFallback('sandale').color }}>
                   Mô Sandales · Sur-mesure
                 </span>
                 <h3>Pointure juste &amp; échange offert</h3>

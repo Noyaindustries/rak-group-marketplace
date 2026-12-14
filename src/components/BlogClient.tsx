@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, Calendar, Sparkles, X } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
+import { useMarketplace } from '@/components/MarketplaceContext';
 import type { BlogPost, BrandId, Product } from '@/lib/types';
 
 export function BlogClient({
@@ -13,6 +14,7 @@ export function BlogClient({
   posts: BlogPost[];
   products: Product[];
 }) {
+  const { branding, brands, brandMap } = useMarketplace();
   const [brandFilter, setBrandFilter] = useState<'all' | BrandId>('all');
   const [activePost, setActivePost] = useState<BlogPost | null>(null);
 
@@ -34,7 +36,8 @@ export function BlogClient({
     <div className="container" style={{ paddingBottom: 80 }}>
       <div className="page-title">
         <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <BookOpen size={12} color="#B08D57" /> Le Journal Rak&apos;ne
+          <BookOpen size={12} color="#B08D57" />{' '}
+          {branding.showName && branding.name ? `Le Journal ${branding.name}` : 'Le Journal'}
         </div>
         <h1>Conseils, routines &amp; savoir-faire</h1>
         <p className="muted" style={{ marginTop: 8, maxWidth: 620 }}>
@@ -51,15 +54,15 @@ export function BlogClient({
         >
           Tous les articles ({posts.length})
         </button>
-        {BRAND_ORDER.map((b) => (
+        {brands.map((brand) => (
           <button
-            key={b}
+            key={brand.id}
             type="button"
-            className={`showcase-tab ${brandFilter === b ? 'active' : ''}`}
-            onClick={() => setBrandFilter(b)}
+            className={`showcase-tab ${brandFilter === brand.id ? 'active' : ''}`}
+            onClick={() => setBrandFilter(brand.id)}
           >
-            <i className="ux-dot" style={{ background: BRANDS[b].color }} />
-            {BRANDS[b].name}
+            <i className="ux-dot" style={{ background: brand.color }} />
+            {brand.name}
           </button>
         ))}
       </div>
@@ -69,11 +72,11 @@ export function BlogClient({
       ) : (
         <div className="blog-grid">
           {visiblePosts.map((post) => {
-            const b = post.brand === 'all' ? null : BRANDS[post.brand];
+            const b = post.brand === 'all' ? null : getBrandOrFallback(post.brand, brandMap);
             const coverImg =
               post.brand === 'all'
                 ? '/images/products/e5.png'
-                : BRANDS[post.brand].cover;
+                : b?.cover || '/images/brands/essence.png';
             return (
               <article key={post.id} className="blog-card">
                 <div className="blog-card-media">
@@ -134,13 +137,13 @@ export function BlogClient({
                 src={
                   activePost.brand === 'all'
                     ? '/images/products/e5.png'
-                    : BRANDS[activePost.brand].cover
+                    : getBrandOrFallback(activePost.brand, brandMap).cover
                 }
                 alt={activePost.title}
               />
             </div>
             <div className="eyebrow">
-              {activePost.brand === 'all' ? 'Maison Rak Group' : BRANDS[activePost.brand].name} ·{' '}
+              {activePost.brand === 'all' ? 'Maison Rak Group' : getBrandOrFallback(activePost.brand, brandMap).name} ·{' '}
               {activePost.category}
             </div>
             <h2 style={{ marginTop: 8 }}>{activePost.title}</h2>

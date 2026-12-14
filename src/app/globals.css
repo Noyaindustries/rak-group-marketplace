@@ -2442,7 +2442,7 @@ footer a:hover {
   letter-spacing: 0.14em;
   line-height: 1;
 }
-.ux-logo span {
+.ux-logo-text span {
   display: block;
   font-size: 9px;
   letter-spacing: 0.22em;
@@ -3398,17 +3398,23 @@ footer a:hover {
   .ux-logo {
     gap: 8px;
   }
-  .ux-logo-img-wrap {
-    width: 42px;
-    height: 32px;
-    padding: 2px 4px;
+  .ux-logo .ux-logo-img-wrap {
+    width: auto;
+    min-width: 40px;
+    max-width: 96px;
+    height: 36px;
+    padding: 3px 6px;
   }
   .ux-logo b {
     font-size: 16.5px;
     letter-spacing: 0.1em;
   }
-  .ux-logo span {
-    display: none;
+  .ux-logo-text span {
+    display: block;
+    font-size: 8px;
+    letter-spacing: 0.16em;
+    margin-top: 2px;
+    white-space: nowrap;
   }
   .ux-nav {
     padding: 3px 4px;
@@ -4744,8 +4750,11 @@ body {
     font-size: 19px;
     letter-spacing: 0.14em;
   }
-  .ux-logo span {
-    display: none;
+  .ux-logo-text span {
+    display: block;
+    font-size: 7.5px;
+    letter-spacing: 0.12em;
+    margin-top: 2px;
   }
   .ux-icon-btn,
   .ux-cart-btn,
@@ -8140,15 +8149,20 @@ body {
 /* ============================================================================
  * OFFICIAL LOGOS — RAK'NE BELLE ALLURE & 4 SIGNATURE BRAND MEDALLIONS
  * ========================================================================== */
+.ux-logo .ux-logo-img-wrap,
 .ux-logo-img-wrap {
-  width: 48px;
-  height: 36px;
+  width: auto;
+  min-width: 46px;
+  max-width: 120px;
+  height: 42px;
   border-radius: 10px;
   background: #fff;
   border: 1px solid var(--line);
-  padding: 3px 5px;
-  display: grid;
-  place-items: center;
+  padding: 4px 8px;
+  margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
   box-shadow: 0 6px 14px -8px rgba(27, 22, 19, 0.28);
@@ -8161,8 +8175,10 @@ body {
 }
 
 .ux-logo-img {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: 100%;
+  max-height: 100%;
   object-fit: contain;
   display: block;
 }
@@ -8193,10 +8209,13 @@ body {
   display: block;
 }
 
+footer a.foot-main-brand,
 .foot-main-brand {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  padding: 0;
+  opacity: 1;
 }
 
 .foot-main-logo-wrap {
@@ -8699,10 +8718,12 @@ footer a.foot-brand-logo:hover {
     gap: 8px;
   }
 
-  .ux-logo-img-wrap {
-    width: 46px;
-    height: 34px;
-    padding: 2px 4px;
+  .ux-logo .ux-logo-img-wrap {
+    width: auto;
+    min-width: 40px;
+    max-width: 84px;
+    height: 36px;
+    padding: 3px 6px;
     border-radius: 9px;
   }
 
@@ -8711,7 +8732,7 @@ footer a.foot-brand-logo:hover {
     letter-spacing: 0.11em;
   }
 
-  .ux-logo span {
+  .ux-logo-text span {
     font-size: 8px;
     letter-spacing: 0.15em;
   }
@@ -8778,9 +8799,11 @@ footer a.foot-brand-logo:hover {
     grid-auto-columns: 85%;
   }
 
-  .ux-logo-img-wrap {
-    width: 42px;
-    height: 32px;
+  .ux-logo .ux-logo-img-wrap {
+    width: auto;
+    min-width: 38px;
+    max-width: 78px;
+    height: 34px;
   }
 
   .ux-logo b {
@@ -8788,7 +8811,7 @@ footer a.foot-brand-logo:hover {
     letter-spacing: 0.09em;
   }
 
-  .ux-logo span {
+  .ux-logo-text span {
     font-size: 7.5px;
     letter-spacing: 0.13em;
   }
@@ -8813,9 +8836,11 @@ footer a.foot-brand-logo:hover {
     min-width: 35px;
   }
 
-  .ux-logo-img-wrap {
-    width: 38px;
-    height: 30px;
+  .ux-logo .ux-logo-img-wrap {
+    width: auto;
+    min-width: 36px;
+    max-width: 72px;
+    height: 32px;
   }
 
   .ux-logo b {
@@ -8823,8 +8848,15 @@ footer a.foot-brand-logo:hover {
     letter-spacing: 0.08em;
   }
 
-  .ux-logo span {
-    display: none;
+  .ux-logo-text span {
+    display: block;
+    font-size: 7px;
+    letter-spacing: 0.1em;
+    margin-top: 2px;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .pdp-sticky-inner {
@@ -8921,6 +8953,15 @@ footer a.foot-brand-logo:hover {
 .pay-badge-ic {
   display: block;
   flex-shrink: 0;
+}
+
+.pay-badge-ic-img {
+  width: 22px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 3px;
+  background: #fff;
+  padding: 1px;
 }
 
 .pay-badge-gold {

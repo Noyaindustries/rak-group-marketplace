@@ -21,12 +21,14 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Store,
   Tag,
   Users,
   X,
 } from 'lucide-react';
-import { BRANDS, BRAND_ORDER, MAIN_BRAND } from '@/data/seed';
 import { ROLE_CONFIG, canAccessModule, computeAnalytics, getRoleBrandScope } from '@/lib/admin-helpers';
+import { resolveBrandIdentity } from '@/lib/branding';
+import { getBrandOrFallback, sortBrands } from '@/lib/brands';
 import { formatFcfa } from '@/lib/pricing';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import type {
@@ -38,6 +40,7 @@ import type {
 import './admin.css';
 import { OverviewModule } from './OverviewModule';
 import { OrdersModule } from './OrdersModule';
+import { BrandsModule } from './BrandsModule';
 import { CatalogModule } from './CatalogModule';
 import { InventoryModule } from './InventoryModule';
 import { PromotionsModule } from './PromotionsModule';
@@ -75,6 +78,11 @@ const MODULE_META: Record<
     label: 'Commandes & Logistique',
     section: 'Opérations',
     icon: <ShoppingBag size={18} />,
+  },
+  brands: {
+    label: 'Marques & Univers',
+    section: 'Opérations',
+    icon: <Store size={18} />,
   },
   catalog: {
     label: 'Catalogue (PIM)',
@@ -153,7 +161,8 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
   const lockedScope = getRoleBrandScope(activeRole);
   const isBrandLocked = lockedScope !== 'all';
   const brandScope: BrandId | 'all' = isBrandLocked ? lockedScope : selectedBrandScope;
-  const lockedBrand = isBrandLocked ? BRANDS[brandScope as BrandId] : undefined;
+  const sortedBrands = useMemo(() => sortBrands(db.brands), [db.brands]);
+  const lockedBrand = isBrandLocked ? getBrandOrFallback(brandScope, sortedBrands) : undefined;
 
   const currentStaffUser = useMemo(
     () => db.staffUsers.find((u) => u.role === activeRole) ?? db.staffUsers[0],
@@ -250,7 +259,7 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
         (p.sku ?? '').toLowerCase().includes(q)
       ) {
         hits.push({
-          kind: BRANDS[p.brand].name,
+          kind: getBrandOrFallback(p.brand, sortedBrands).name,
           label: p.name,
           sub: `${p.cat} · Stock ${p.stock}`,
           module: 'catalog',
@@ -335,6 +344,7 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
   const allowedModules = (roleDef.modules ?? []).filter(
     (m): m is AdminModuleId => Boolean(MODULE_META[m])
   );
+  const branding = useMemo(() => resolveBrandIdentity(db.storeSettings), [db.storeSettings]);
   const sections: Array<'Opérations' | 'Croissance' | 'Administration'> = [
     'Opérations',
     'Croissance',
@@ -353,13 +363,23 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
       <aside className={`bo-sidebar ${mobileMenuOpen ? 'mobile-open' : ''}`}>
         <div className="bo-side-head">
           <div className="bo-brand-lockup">
-            <span className="bo-brand-crest bo-brand-crest-logo">
-              <img src={MAIN_BRAND.logo} alt={MAIN_BRAND.fullName} />
-            </span>
+            {branding.showLogo ? (
+              <span className="bo-brand-crest bo-brand-crest-logo">
+                <img src={branding.logo} alt={branding.fullName || 'Logo'} />
+              </span>
+            ) : collapsed ? (
+              <span className="bo-brand-crest">
+                <Crown size={17} color="#E2C48B" />
+              </span>
+            ) : null}
             {!collapsed && (
               <div>
-                <b>{MAIN_BRAND.name}</b>
-                <small>Back-office</small>
+                {branding.showName && branding.name && <b>{branding.name}</b>}
+                <small>
+                  {branding.showName && !branding.name && branding.subtitle
+                    ? branding.subtitle
+                    : 'Back-office'}
+                </small>
               </div>
             )}
           </div>
@@ -408,16 +428,16 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
                 >
                   Groupe
                 </button>
-                {BRAND_ORDER.map((b) => (
+                {sortedBrands.map((brand) => (
                   <button
-                    key={b}
+                    key={brand.id}
                     type="button"
-                    className={`bo-scope-chip${selectedBrandScope === b ? ' active' : ''}`}
-                    onClick={() => setSelectedBrandScope(b)}
-                    title={BRANDS[b].name}
+                    className={`bo-scope-chip${selectedBrandScope === brand.id ? ' active' : ''}`}
+                    onClick={() => setSelectedBrandScope(brand.id)}
+                    title={brand.name}
                   >
-                    <i style={{ background: BRANDS[b].color }} />
-                    {BRANDS[b].shortName}
+                    <i style={{ background: brand.color }} />
+                    {brand.shortName}
                   </button>
                 ))}
               </div>
@@ -529,12 +549,18 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
             </button>
             <div className="bo-topbar-title">
               <nav className="bo-breadcrumb" aria-label="Fil d'Ariane">
-                <span>Rak&apos;ne</span>
-                <span aria-hidden="true">/</span>
+                {branding.showName && branding.name && (
+                  <>
+                    <span>{branding.name}</span>
+                    <span aria-hidden="true">/</span>
+                  </>
+                )}
                 <span>{activeMeta.section}</span>
                 <span aria-hidden="true">/</span>
                 <span className="bo-breadcrumb-scope">
-                  {brandScope === 'all' ? 'Groupe (4 univers)' : BRANDS[brandScope]?.name ?? 'Groupe'}
+                  {brandScope === 'all'
+                    ? `Groupe (${sortedBrands.length} univers)`
+                    : getBrandOrFallback(brandScope, sortedBrands).name}
                 </span>
               </nav>
               <h1>{activeMeta.label}</h1>
@@ -598,10 +624,10 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
                 value={selectedBrandScope}
                 onChange={(e) => setSelectedBrandScope(e.target.value as BrandId | 'all')}
               >
-                <option value="all">Toutes les marques (Groupe)</option>
-                {BRAND_ORDER.map((b) => (
-                  <option key={b} value={b}>
-                    {BRANDS[b].name}
+                <option value="all">Toutes les marques ({sortedBrands.length})</option>
+                {sortedBrands.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
                   </option>
                 ))}
               </select>
@@ -707,6 +733,7 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
         <div className="bo-content">
           {activeModule === 'overview' && <OverviewModule {...ctxProps} />}
           {activeModule === 'orders' && <OrdersModule {...ctxProps} />}
+          {activeModule === 'brands' && <BrandsModule {...ctxProps} />}
           {activeModule === 'catalog' && <CatalogModule {...ctxProps} />}
           {activeModule === 'inventory' && <InventoryModule {...ctxProps} />}
           {activeModule === 'promotions' && <PromotionsModule {...ctxProps} />}

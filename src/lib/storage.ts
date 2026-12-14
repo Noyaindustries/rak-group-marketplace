@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { del, list, put } from '@vercel/blob';
 
-export type UploadFolder = 'products' | 'categories';
+export type UploadFolder = 'products' | 'categories' | 'branding' | 'brands';
 export type UploadTarget = 'auto' | 'blob' | 'local';
 
 export const ALLOWED_IMAGE_TYPES = [
@@ -187,7 +187,9 @@ export async function listUploadedAssets(
   folder?: UploadFolder
 ): Promise<UploadedImageAsset[]> {
   const results: UploadedImageAsset[] = [];
-  const folders: UploadFolder[] = folder ? [folder] : ['products', 'categories'];
+  const folders: UploadFolder[] = folder
+    ? [folder]
+    : ['products', 'categories', 'branding', 'brands'];
 
   // 1. Local files
   const root = getLocalUploadsRoot();

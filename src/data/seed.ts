@@ -1,3 +1,4 @@
+import { DEFAULT_PAYMENT_METHODS } from '../lib/payments';
 import type {
   AdviceRequest,
   AuditLog,
@@ -121,6 +122,13 @@ export const BRANDS: Record<BrandId, Brand> = {
     returns: 'Retour sous 14 jours si le pot ou le sachet est non ouvert et scellé.',
   },
 };
+
+export const INITIAL_BRANDS: Brand[] = BRAND_ORDER.map((id, idx) => ({
+  ...BRANDS[id],
+  active: true,
+  order: idx + 1,
+  isCore: true,
+}));
 
 export const INITIAL_PRODUCTS: Product[] = [
   // Rak'Essence
@@ -873,6 +881,11 @@ const SAMPLE_ORDERS: Order[] = [
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   storeName: "Rak'ne — Belle Allure",
+  brandName: MAIN_BRAND.name,
+  brandSubtitle: MAIN_BRAND.subtitle,
+  brandLogo: MAIN_BRAND.logo,
+  showBrandName: true,
+  showBrandLogo: true,
   contactEmail: 'conciergerie@rakgroup.com',
   contactPhone: '+225 27 22 40 18 90',
   whatsappNumber: '+225 07 08 40 18 90',
@@ -892,6 +905,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   allowGuestCheckout: true,
   autoApproveReviews: false,
   maintenanceMode: false,
+  paymentMethods: DEFAULT_PAYMENT_METHODS,
 };
 
 const SAMPLE_PROMOTIONS: Promotion[] = [
@@ -1829,6 +1843,7 @@ const SAMPLE_AUTH_USERS: AuthUser[] = [
 ];
 
 export const INITIAL_DB: StoreDb = {
+  brands: INITIAL_BRANDS,
   products: INITIAL_PRODUCTS,
   categories: SAMPLE_CATEGORIES,
   authUsers: SAMPLE_AUTH_USERS,

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FileText, Megaphone, MessageSquare, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { getBrandOrFallback, sortBrands } from '@/lib/brands';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
 import type { BlogPost, BrandBanner, BrandId, ProductReview } from '@/lib/types';
 import type { AdminContextProps } from './AdminShell';
@@ -90,7 +90,7 @@ export function ContentModule({
     });
     if (res.ok) {
       await refreshDb();
-      notify(`Bannière ${BRANDS[b.brand].name} mise à jour.`);
+      notify(`Bannière ${getBrandOrFallback(b.brand, db.brands).name} mise à jour.`);
     }
   }
 
@@ -276,7 +276,7 @@ export function ContentModule({
                               <ProductArt product={p} />
                             </div>
                             <b style={{ display: 'block', fontSize: 12 }}>{p.name}</b>
-                            <span className="muted">{BRANDS[p.brand].name}</span>
+                            <span className="muted">{getBrandOrFallback(p.brand, db.brands).name}</span>
                           </div>
                         )
                     )}
@@ -354,7 +354,7 @@ export function ContentModule({
                 <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
                     <span className="bo-pill">
-                      {p.brand === 'all' ? 'Maison Rak Group' : BRANDS[p.brand].name}
+                      {p.brand === 'all' ? 'Maison Rak Group' : getBrandOrFallback(p.brand, db.brands).name}
                     </span>
                     <span className="bo-pill">{p.category}</span>
                     <small className="muted">{p.publishedAt}</small>
@@ -394,9 +394,13 @@ export function ContentModule({
                 <div>
                   <span
                     className="bo-pill"
-                    style={{ background: BRANDS[r.brand].soft, color: BRANDS[r.brand].color, marginRight: 6 }}
+                    style={{
+                      background: getBrandOrFallback(r.brand, db.brands).soft,
+                      color: getBrandOrFallback(r.brand, db.brands).color,
+                      marginRight: 6,
+                    }}
                   >
-                    {BRANDS[r.brand].name}
+                    {getBrandOrFallback(r.brand, db.brands).name}
                   </span>
                   <b>{r.productName}</b> · {r.authorName} · {'★'.repeat(r.rating)}
                   {r.verifiedPurchase && (
@@ -585,9 +589,9 @@ export function ContentModule({
                   onChange={(e) => setNewPost({ ...newPost, brand: e.target.value as BrandId | 'all' })}
                 >
                   <option value="all">Maison Rak Group</option>
-                  {BRAND_ORDER.map((b) => (
-                    <option key={b} value={b}>
-                      {BRANDS[b].name}
+                  {sortBrands(db.brands).map((brand) => (
+                    <option key={brand.id} value={brand.id}>
+                      {brand.name}
                     </option>
                   ))}
                 </select>
@@ -638,12 +642,13 @@ function BannerEditorCard({
   onSave: (b: BrandBanner) => Promise<void>;
 }) {
   const [form, setForm] = useState(banner);
+  const bInfo = getBrandOrFallback(banner.brand);
   return (
-    <div className="bo-card" style={{ borderLeft: `4px solid ${BRANDS[banner.brand].color}` }}>
+    <div className="bo-card" style={{ borderLeft: `4px solid ${bInfo.color}` }}>
       <div className="bo-card-head">
         <div>
-          <div className="eyebrow" style={{ color: BRANDS[banner.brand].color }}>
-            Univers {BRANDS[banner.brand].name}
+          <div className="eyebrow" style={{ color: bInfo.color }}>
+            Univers {bInfo.name}
           </div>
           <h3>Bannière éditoriale</h3>
         </div>

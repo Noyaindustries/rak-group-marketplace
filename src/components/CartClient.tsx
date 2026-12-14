@@ -26,7 +26,7 @@ import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
 import { RatingStars } from '@/components/RatingStars';
 import { useMarketplace } from '@/components/MarketplaceContext';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import {
   FREE_SHIPPING_THRESHOLD,
   SHIPPING_OPTIONS,
@@ -77,6 +77,9 @@ export function CartClient({
   const {
     cart,
     savedForLater,
+    branding,
+    brands,
+    brandMap,
     updateQty,
     removeFromCart,
     saveForLater,
@@ -105,7 +108,7 @@ export function CartClient({
   const loyaltyStep = Math.max(1, settings?.loyaltyFcfaPerPoint ?? 100);
   const earnedPoints = Math.floor(totals.total / loyaltyStep);
   const brandSet = new Set<BrandId>(totals.brands);
-  const missing = BRAND_ORDER.filter((b) => !brandSet.has(b));
+  const missing = brands.filter((b) => !brandSet.has(b.id));
   const remain = Math.max(0, freeThreshold - totals.base);
   const shipProgressPct = Math.min(100, Math.round((totals.base / Math.max(1, freeThreshold)) * 100));
   const selectedShipOption = SHIPPING_OPTIONS.find((o) => o.id === selectedShipId) ?? SHIPPING_OPTIONS[0];
@@ -129,7 +132,7 @@ export function CartClient({
   const orphanItems = cart.filter((item) => !byId.get(item.id));
   const suggestions =
     missing.length > 0
-      ? missing.flatMap((b) => products.filter((p) => p.brand === b && p.active !== false).slice(0, 2)).slice(0, 4)
+      ? missing.flatMap((b) => products.filter((p) => p.brand === b.id && p.active !== false).slice(0, 2)).slice(0, 4)
       : products.filter((p) => p.active !== false && !cart.some((c) => c.id === p.id)).slice(0, 4);
 
   const checkoutQuery = new URLSearchParams();
@@ -195,7 +198,9 @@ export function CartClient({
         </div>
 
         <div className="cart-empty-hero">
-          <span className="eyebrow">Rak&apos;ne — Belle Allure</span>
+          {branding.showName && branding.fullName && (
+            <span className="eyebrow">{branding.fullName}</span>
+          )}
           <h2>Votre panier attend votre première sélection</h2>
           <p className="muted">
             Associez nos quatre univers — parfum, coiffure, sandales et épices bio — dans un seul
@@ -203,12 +208,19 @@ export function CartClient({
           </p>
 
           <div className="cart-empty-brands">
-            {BRAND_ORDER.map((b) => {
-              const brand = BRANDS[b];
+            {brands.map((brand) => {
+              const b = brand.id;
               return (
                 <Link key={b} href={`/marques/${b}`} className="cart-empty-brand-card">
-                  <span className={`cart-group-logo is-${b}`}>
-                    <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                  <span
+                    className={`cart-group-logo is-${b}`}
+                    style={!brand.logo ? { background: brand.color, color: '#fff' } : undefined}
+                  >
+                    {brand.logo ? (
+                      <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                    ) : (
+                      <b style={{ fontSize: 12 }}>{brand.shortName.slice(0, 2).toUpperCase()}</b>
+                    )}
                   </span>
                   <div>
                     <b>{brand.name}</b>
@@ -239,7 +251,7 @@ export function CartClient({
               {savedForLater.map((item) => {
                 const p = byId.get(item.id);
                 if (!p) return null;
-                const brand = BRANDS[p.brand];
+                const brand = getBrandOrFallback(p.brand, brandMap);
                 const bg = p.bg ?? brand.bg;
                 return (
                   <div key={item.key} className="cart-saved-card">
@@ -331,7 +343,7 @@ export function CartClient({
               <Package size={13} /> {totals.count} article{totals.count > 1 ? 's' : ''}
             </span>
             <span className="cart-meta-pill">
-              <Sparkles size={13} /> {totals.brands.length} / {BRAND_ORDER.length} univers
+              <Sparkles size={13} /> {totals.brands.length} / {brands.length} univers
             </span>
             <span className="cart-meta-pill">
               <Truck size={13} /> 1 colis unique assuré
@@ -423,8 +435,8 @@ export function CartClient({
                 <span className="cart-benefit-pct">{Math.min(100, Math.round((totals.brands.length / 3) * 100))}%</span>
               </div>
               <div className="cart-look-chips">
-                {BRAND_ORDER.map((b) => {
-                  const brand = BRANDS[b];
+                {brands.map((brand) => {
+                  const b = brand.id;
                   const on = brandSet.has(b);
                   return (
                     <Link
@@ -434,8 +446,15 @@ export function CartClient({
                       style={{ '--c': brand.color } as React.CSSProperties}
                       title={on ? `${brand.name} inclus` : `Ajouter un article ${brand.name}`}
                     >
-                      <span className={`cart-brand-dot-logo is-${b}`}>
-                        <img src={brand.logo} alt="" />
+                      <span
+                        className={`cart-brand-dot-logo is-${b}`}
+                        style={!brand.logo ? { background: brand.color, color: '#fff' } : undefined}
+                      >
+                        {brand.logo ? (
+                          <img src={brand.logo} alt="" />
+                        ) : (
+                          <b style={{ fontSize: 9 }}>{brand.shortName.slice(0, 2).toUpperCase()}</b>
+                        )}
                       </span>
                       <span>{brand.shortName}</span>
                       {on && <Check size={12} />}
@@ -447,8 +466,8 @@ export function CartClient({
           </div>
 
           {/* Groupes par marque officielle */}
-          {BRAND_ORDER.filter((b) => brandSet.has(b)).map((b) => {
-            const brand = BRANDS[b];
+          {Array.from(brandSet).map((b) => {
+            const brand = getBrandOrFallback(b, brandMap);
             const items = cart.filter((item) => byId.get(item.id)?.brand === b);
             const brandCount = items.reduce((s, i) => s + i.qty, 0);
             const brandSub = items.reduce((s, i) => s + i.price * i.qty, 0);
@@ -459,8 +478,15 @@ export function CartClient({
                   style={{ background: brand.soft, color: brand.color }}
                 >
                   <div className="cart-group-identity">
-                    <span className={`cart-group-logo is-${b}`}>
-                      <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                    <span
+                      className={`cart-group-logo is-${b}`}
+                      style={!brand.logo ? { background: brand.color, color: '#fff' } : undefined}
+                    >
+                      {brand.logo ? (
+                        <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                      ) : (
+                        <b style={{ fontSize: 12 }}>{brand.shortName.slice(0, 2).toUpperCase()}</b>
+                      )}
                     </span>
                     <div>
                       <div className="cart-group-title-row">
@@ -720,7 +746,11 @@ export function CartClient({
                   <Gift size={16} />
                 </span>
                 <div>
-                  <b>Emballage cadeau signature Rak&apos;ne (Offert)</b>
+                  <b>
+                    {branding.showName && branding.name
+                      ? `Emballage cadeau signature ${branding.name} (Offert)`
+                      : 'Emballage cadeau signature (Offert)'}
+                  </b>
                   <small>
                     Écrin satiné, carte personnalisée calligraphiée et facture sans prix dans le colis.
                   </small>
@@ -751,7 +781,7 @@ export function CartClient({
                 {savedForLater.map((item) => {
                   const p = byId.get(item.id);
                   if (!p) return null;
-                  const brand = BRANDS[p.brand];
+                  const brand = getBrandOrFallback(p.brand, brandMap);
                   const bg = p.bg ?? brand.bg;
                   return (
                     <div key={item.key} className="cart-saved-card">

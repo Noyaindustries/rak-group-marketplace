@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Flame, Plus, Settings, Sparkles, Tag, Trash2, X } from 'lucide-react';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { getBrandOrFallback, sortBrands } from '@/lib/brands';
 import { formatFcfa } from '@/lib/pricing';
 import type { BrandId, FlashSale, PromoType, Promotion, StoreSettings } from '@/lib/types';
 import type { AdminContextProps } from './AdminShell';
@@ -300,7 +300,7 @@ export function PromotionsModule({
                   </td>
                   <td>
                     <span className="bo-pill">
-                      {p.scope === 'all' ? 'Tout le groupe' : BRANDS[p.scope].name}
+                      {p.scope === 'all' ? 'Tout le groupe' : getBrandOrFallback(p.scope, db.brands).name}
                     </span>
                   </td>
                   <td>
@@ -384,7 +384,7 @@ export function PromotionsModule({
                   <b>{f.name}</b>
                   <span className="bo-pill warn">−{f.discountPercent} %</span>
                   <span className="bo-pill">
-                    {f.brand === 'all' ? 'Multi-marques' : BRANDS[f.brand].name}
+                    {f.brand === 'all' ? 'Multi-marques' : getBrandOrFallback(f.brand, db.brands).name}
                   </span>
                 </div>
                 <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
@@ -473,10 +473,10 @@ export function PromotionsModule({
                     setNewPromo({ ...newPromo, scope: e.target.value as BrandId | 'all' })
                   }
                 >
-                  <option value="all">Tout Rak Group</option>
-                  {BRAND_ORDER.map((b) => (
-                    <option key={b} value={b}>
-                      {BRANDS[b].name}
+                  <option value="all">Tout le groupe</option>
+                  {sortBrands(db.brands).map((brand) => (
+                    <option key={brand.id} value={brand.id}>
+                      {brand.name}
                     </option>
                   ))}
                 </select>
@@ -569,9 +569,9 @@ export function PromotionsModule({
                   }
                 >
                   <option value="all">Toutes les marques</option>
-                  {BRAND_ORDER.map((b) => (
-                    <option key={b} value={b}>
-                      {BRANDS[b].name}
+                  {sortBrands(db.brands).map((brand) => (
+                    <option key={brand.id} value={brand.id}>
+                      {brand.name}
                     </option>
                   ))}
                 </select>

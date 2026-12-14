@@ -45,7 +45,7 @@ import {
 import { ProductArt } from '@/components/ProductArt';
 import { ProductCard } from '@/components/ProductCard';
 import { useMarketplace } from '@/components/MarketplaceContext';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import {
   PAYMENT_OPTIONS,
   defaultSelection,
@@ -174,6 +174,8 @@ export function AccountClient({
     notify,
     authUser,
     authLoaded,
+    brands,
+    brandMap,
     refreshAuth,
     logout,
   } = useMarketplace();
@@ -1015,7 +1017,7 @@ export function AccountClient({
                       <div className="order-items">
                         {o.items.map((item, idx) => {
                           const p = byId.get(item.id);
-                          const bg = p?.bg ?? BRANDS[item.brand].bg;
+                          const bg = p?.bg ?? getBrandOrFallback(item.brand, brandMap).bg;
                           return (
                             <div
                               key={`${item.id}-${idx}`}
@@ -1186,7 +1188,7 @@ export function AccountClient({
                     <div key={pr.id} className="acc-voucher-card">
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                         <span className="pill">
-                          {pr.scope === 'all' ? 'Tout le groupe' : BRANDS[pr.scope].name}
+                          {pr.scope === 'all' ? 'Tout le groupe' : getBrandOrFallback(pr.scope, brandMap).name}
                         </span>
                         <small className="muted">Exp. {pr.endsAt}</small>
                       </div>
@@ -1537,10 +1539,10 @@ export function AccountClient({
                 </div>
 
                 <div className="policy">
-                  {BRAND_ORDER.map((b) => (
-                    <div key={b} style={{ background: BRANDS[b].color }}>
-                      <b>{BRANDS[b].name}</b>
-                      {BRANDS[b].returns}
+                  {brands.map((brand) => (
+                    <div key={brand.id} style={{ background: brand.color }}>
+                      <b>{brand.name}</b>
+                      {brand.returns}
                     </div>
                   ))}
                 </div>
@@ -2158,7 +2160,7 @@ export function AccountClient({
                   <div>
                     <b>{item.name}</b>
                     <small className="muted" style={{ display: 'block' }}>
-                      {BRANDS[item.brand].name} · {item.label} × {item.qty}
+                      {getBrandOrFallback(item.brand, brandMap).name} · {item.label} × {item.qty}
                     </small>
                   </div>
                   <b>{formatFcfa(item.price * item.qty)}</b>

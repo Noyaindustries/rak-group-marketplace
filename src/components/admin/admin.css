@@ -2225,6 +2225,769 @@ body:has(.bo-shell) {
   line-height: 1.4;
 }
 
+/* Brand Identity & Logo Manager in Admin Settings */
+.bo-brand-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.bo-brand-preview-card {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+
+.bo-brand-preview-card small {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.bo-brand-preview-card.is-light {
+  background: #faf6f1;
+  color: var(--ink);
+}
+
+.bo-brand-preview-card.is-light small {
+  color: var(--muted);
+}
+
+.bo-brand-preview-card.is-dark {
+  background: #1b1613;
+  border-color: rgba(201, 165, 106, 0.25);
+  color: #fff;
+}
+
+.bo-brand-preview-card.is-dark small {
+  color: #e2c48b;
+}
+
+.bo-brand-preview-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  flex-wrap: wrap;
+}
+
+.bo-brand-preview-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  max-width: 112px;
+  padding: 4px 10px;
+  border-radius: 11px;
+  background: #fff;
+  border: 1px solid rgba(27, 22, 19, 0.1);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.bo-brand-preview-logo img {
+  max-height: 36px;
+  max-width: 92px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.bo-brand-preview-text {
+  display: grid;
+  line-height: 1.15;
+}
+
+.bo-brand-preview-text b {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.bo-brand-preview-text span {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+
+.bo-brand-empty-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: rgba(27, 22, 19, 0.06);
+  color: var(--muted);
+}
+
+.bo-brand-empty-chip.is-dark {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.bo-brand-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.bo-brand-pane {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--ivory);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bo-brand-pane-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bo-brand-pane-title b {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.bo-input-action-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.bo-input-action-row input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.bo-input-action-row .bo-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.bo-logo-stage {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px dashed #cfc1b1;
+  flex-wrap: wrap;
+}
+
+.bo-logo-stage-thumb {
+  width: 96px;
+  height: 70px;
+  border-radius: 12px;
+  background: #faf6f1;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.bo-logo-stage-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.bo-logo-stage-empty {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.bo-logo-stage-actions {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.bo-brand-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bo-brand-storage-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bo-brand-storage-row select {
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-size: 12px;
+  color: var(--ink);
+  max-width: 100%;
+}
+
+.bo-logo-library {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.bo-logo-library-grid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bo-logo-chip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.bo-logo-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1.5px solid var(--line);
+  cursor: pointer;
+  transition: border-color 0.16s, box-shadow 0.16s;
+  min-width: 68px;
+}
+
+.bo-logo-chip:hover {
+  border-color: var(--gold);
+}
+
+.bo-logo-chip.is-selected {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px rgba(27, 22, 19, 0.12);
+}
+
+.bo-logo-chip img {
+  width: 52px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+}
+
+.bo-logo-chip span {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.bo-logo-chip-del {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  background: #b3261e;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.bo-logo-chip-del:hover {
+  background: #8f1d17;
+}
+
+@media (max-width: 960px) {
+  .bo-brand-preview-grid,
+  .bo-brand-editor-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .bo-input-action-row {
+    flex-direction: column;
+  }
+
+  .bo-input-action-row .bo-btn,
+  .bo-brand-btn-row .bo-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .bo-logo-stage {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bo-logo-stage-thumb {
+    width: 100%;
+    height: 82px;
+  }
+}
+
+/* ============================================================================
+ * ADMIN BRANDS MANAGEMENT MODULE (Marques & Univers)
+ * ========================================================================== */
+.bo-brand-mgmt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 18px;
+}
+
+.bo-brand-mgmt-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bo-brand-mgmt-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.bo-brand-mgmt-cover,
+.bo-brand-live-card {
+  position: relative;
+  min-height: 158px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  overflow: hidden;
+  color: #fff;
+}
+
+.bo-brand-live-card {
+  border-radius: 16px;
+  min-height: 126px;
+  margin-bottom: 16px;
+  justify-content: flex-end;
+}
+
+.bo-brand-mgmt-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.42;
+}
+
+.bo-brand-mgmt-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 12, 10, 0.28) 0%, rgba(16, 12, 10, 0.82) 100%);
+}
+
+.bo-brand-mgmt-cover-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bo-brand-order-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+  color: #fff;
+}
+
+.bo-brand-mgmt-identity {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bo-brand-mgmt-logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.45);
+}
+
+.bo-brand-mgmt-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.bo-brand-mgmt-identity small {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e2c48b;
+  font-weight: 600;
+}
+
+.bo-brand-mgmt-identity h3 {
+  color: #fff;
+  font-size: 20px;
+  line-height: 1.15;
+  margin: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bo-brand-mgmt-identity code {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.bo-brand-mgmt-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.bo-brand-mgmt-tagline {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink2);
+  margin: 0;
+}
+
+.bo-brand-mgmt-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bo-brand-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ivory);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink2);
+  font-weight: 500;
+}
+
+.bo-color-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.bo-brand-mgmt-cats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bo-mini-tag {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #f5efe8;
+  color: var(--ink2);
+}
+
+.bo-brand-mgmt-actions {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.bo-color-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bo-color-native {
+  width: 44px !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 2px !important;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.bo-color-swatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bo-swatch-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.bo-swatch-btn:hover {
+  transform: scale(1.1);
+}
+
+.bo-swatch-btn.is-active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px #fff inset;
+}
+
+@media (max-width: 540px) {
+  .bo-brand-mgmt-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================================
+ * ADMIN PAYMENT METHODS STUDIO (Moyens de paiement)
+ * ========================================================================== */
+.bo-pay-preview-wrap {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.bo-pay-preview-wrap > small {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.bo-pay-preview-dark {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #171210;
+  border: 1px solid rgba(201, 165, 106, 0.22);
+}
+
+.bo-pay-preview-dark .pay-sec-box.is-dark .pay-badges-grid {
+  justify-content: flex-start;
+}
+
+.bo-pay-presets-block {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.bo-pay-presets-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.bo-pay-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--ivory);
+  border: 1px dashed #cfc1b1;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+.bo-pay-preset-btn:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: #fff;
+}
+
+.bo-pay-preset-btn.is-added {
+  border-style: solid;
+  border-color: #c2dfd4;
+  background: #ecf6f2;
+  color: #1f5a4d;
+  opacity: 0.82;
+  cursor: default;
+}
+
+.bo-pay-editor {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--ivory);
+  border: 1.5px solid var(--gold);
+  margin-bottom: 16px;
+}
+
+.bo-pay-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.bo-pay-icon-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bo-pay-icon-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: #fff;
+  border: 1.5px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink2);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.bo-pay-icon-choice:hover {
+  border-color: var(--gold);
+}
+
+.bo-pay-icon-choice.is-selected {
+  border-color: var(--ink);
+  background: #faf6f1;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.bo-pay-editor-flags {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.bo-pay-list {
+  display: grid;
+  gap: 8px;
+}
+
+.bo-pay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--ivory);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.bo-pay-row.is-inactive {
+  opacity: 0.62;
+}
+
+.bo-pay-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 260px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.bo-pay-row-meta {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bo-pay-row-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bo-pay-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 540px) {
+  .bo-pay-row {
+    align-items: flex-start;
+  }
+
+  .bo-pay-row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 /* ============================================================================
  * FULL-SPECTRUM ADMIN RESPONSIVE ARCHITECTURE (320px -> 2560px+)
  * ========================================================================== */

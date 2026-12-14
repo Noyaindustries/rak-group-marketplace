@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Crown, Download, Plus, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { downloadCsv, toCsv } from '@/lib/admin-helpers';
 import { formatFcfa } from '@/lib/pricing';
 import type { BeautyProfile, BrandId, CrmCustomer, CustomerSegment } from '@/lib/types';
@@ -281,9 +281,12 @@ export function CustomersModule({
                           <span
                             key={b}
                             className="bo-pill"
-                            style={{ background: BRANDS[b].soft, color: BRANDS[b].color }}
+                            style={{
+                              background: getBrandOrFallback(b, db.brands).soft,
+                              color: getBrandOrFallback(b, db.brands).color,
+                            }}
                           >
-                            {BRANDS[b].name}
+                            {getBrandOrFallback(b, db.brands).name}
                           </span>
                         ))
                       )}

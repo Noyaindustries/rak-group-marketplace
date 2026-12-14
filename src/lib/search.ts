@@ -1,6 +1,6 @@
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from './brands';
 import { priceFrom } from './pricing';
-import type { BrandId, Product } from './types';
+import type { Brand, BrandId, Product } from './types';
 
 export type MarketplaceSort = 'relevance' | 'pop' | 'new' | 'asc' | 'desc' | 'rating';
 
@@ -46,8 +46,11 @@ export function levenshtein(a: string, b: string): number {
   return prev[lb];
 }
 
-export function productSearchHaystack(product: Product): string {
-  const brand = BRANDS[product.brand];
+export function productSearchHaystack(
+  product: Product,
+  brandsMap?: Record<string, Brand>
+): string {
+  const brand = getBrandOrFallback(product.brand, brandsMap);
   return normalizeText(
     [
       product.name,
@@ -89,7 +92,11 @@ export function fuzzyMatchText(query: string, haystack: string): boolean {
   });
 }
 
-export function scoreRelevance(product: Product, query: string): number {
+export function scoreRelevance(
+  product: Product,
+  query: string,
+  brandsMap?: Record<string, Brand>
+): number {
   const nq = normalizeText(query);
   if (!nq) return product.reviews;
   const name = normalizeText(product.name);
@@ -97,13 +104,14 @@ export function scoreRelevance(product: Product, query: string): number {
   if (name.startsWith(nq)) return 700;
   if (name.includes(nq)) return 500;
   if (normalizeText(product.cat).includes(nq)) return 300;
-  if (normalizeText(BRANDS[product.brand].name).includes(nq)) return 200;
+  if (normalizeText(getBrandOrFallback(product.brand, brandsMap).name).includes(nq)) return 200;
   return 50;
 }
 
 export function filterAndSortMarketplaceProducts(
   products: Product[],
-  state: MarketplaceFilterState
+  state: MarketplaceFilterState,
+  brandsMap?: Record<string, Brand>
 ): Product[] {
   const q = state.q?.trim() ?? '';
   const brands = state.brands ?? [];
@@ -125,7 +133,7 @@ export function filterAndSortMarketplaceProducts(
       return false;
     }
     if (typeof state.maxPrice === 'number' && priceFrom(p) > state.maxPrice) return false;
-    if (q && !fuzzyMatchText(q, productSearchHaystack(p))) return false;
+    if (q && !fuzzyMatchText(q, productSearchHaystack(p, brandsMap))) return false;
     return true;
   });
 
@@ -141,7 +149,9 @@ export function filterAndSortMarketplaceProducts(
   } else if (sort === 'pop') {
     sorted.sort((a, b) => b.reviews - a.reviews);
   } else {
-    sorted.sort((a, b) => scoreRelevance(b, q) - scoreRelevance(a, q) || b.reviews - a.reviews);
+    sorted.sort(
+      (a, b) => scoreRelevance(b, q, brandsMap) - scoreRelevance(a, q, brandsMap) || b.reviews - a.reviews
+    );
   }
   return sorted;
 }

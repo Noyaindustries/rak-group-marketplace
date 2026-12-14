@@ -1,4 +1,5 @@
-export type BrandId = 'essence' | 'hair' | 'sandale' | 'epices';
+export type CoreBrandId = 'essence' | 'hair' | 'sandale' | 'epices';
+export type BrandId = string;
 
 export type ProductShape =
   | 'bottle'
@@ -35,6 +36,9 @@ export interface Brand {
   cats: string[];
   commits: Array<{ icon: string; title: string; subtitle: string }>;
   returns: string;
+  active?: boolean;
+  order?: number;
+  isCore?: boolean;
 }
 
 export interface ProductVariant {
@@ -121,7 +125,46 @@ export interface CartItem {
 }
 
 export type ShippingId = 'domicile' | 'express' | 'relais' | 'boutique';
-export type PaymentId = 'card' | 'paypal' | 'momo' | 'x3';
+export type PaymentId = string;
+
+export type PaymentMethodCategory =
+  | 'card'
+  | 'momo'
+  | 'wallet'
+  | 'installment'
+  | 'cash'
+  | 'bank';
+
+export type PaymentIconKey =
+  | 'visa'
+  | 'mastercard'
+  | 'apple-pay'
+  | 'google-pay'
+  | 'wave'
+  | 'orange-money'
+  | 'mtn-momo'
+  | 'moov-money'
+  | 'djamo'
+  | 'free-money'
+  | 'paypal'
+  | 'x3'
+  | 'cash'
+  | 'bank'
+  | 'cinetpay'
+  | 'amex'
+  | 'custom';
+
+export interface PaymentMethodConfig {
+  id: string;
+  name: string;
+  description: string;
+  category: PaymentMethodCategory;
+  icon: PaymentIconKey;
+  customIconUrl?: string;
+  accentColor?: string;
+  highlight?: boolean;
+  active: boolean;
+}
 
 export interface ShippingOption {
   id: ShippingId;
@@ -302,8 +345,22 @@ export interface FlashSale {
   active: boolean;
 }
 
+export interface BrandIdentity {
+  name: string;
+  subtitle: string;
+  fullName: string;
+  logo: string;
+  showName: boolean;
+  showLogo: boolean;
+}
+
 export interface StoreSettings {
   storeName: string;
+  brandName: string;
+  brandSubtitle: string;
+  brandLogo: string;
+  showBrandName: boolean;
+  showBrandLogo: boolean;
   contactEmail: string;
   contactPhone: string;
   whatsappNumber: string;
@@ -323,6 +380,7 @@ export interface StoreSettings {
   allowGuestCheckout: boolean;
   autoApproveReviews: boolean;
   maintenanceMode: boolean;
+  paymentMethods: PaymentMethodConfig[];
 }
 
 export interface CustomerPreferences {
@@ -446,6 +504,7 @@ export type AdminRole =
 export type AdminModuleId =
   | 'overview'
   | 'orders'
+  | 'brands'
   | 'catalog'
   | 'inventory'
   | 'promotions'
@@ -502,6 +561,7 @@ export interface AuditLog {
 }
 
 export interface StoreDb {
+  brands: Brand[];
   products: Product[];
   categories: Category[];
   authUsers: AuthUser[];

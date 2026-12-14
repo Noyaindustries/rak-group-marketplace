@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sanitizeBrandLogoUrl } from '@/lib/branding';
+import { sanitizePaymentMethods } from '@/lib/payments';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { StoreSettings } from '@/lib/types';
 
@@ -12,6 +14,27 @@ export async function PUT(request: NextRequest) {
   const actor = extractActor(request);
 
   const sanitized: Partial<StoreSettings> = { ...body };
+  if (typeof sanitized.storeName === 'string') {
+    sanitized.storeName = sanitized.storeName.trim();
+  }
+  if (typeof sanitized.brandName === 'string') {
+    sanitized.brandName = sanitized.brandName.trim();
+  }
+  if (typeof sanitized.brandSubtitle === 'string') {
+    sanitized.brandSubtitle = sanitized.brandSubtitle.trim();
+  }
+  if (typeof sanitized.brandLogo === 'string') {
+    sanitized.brandLogo = sanitizeBrandLogoUrl(sanitized.brandLogo);
+  }
+  if (typeof sanitized.showBrandName === 'boolean') {
+    sanitized.showBrandName = Boolean(sanitized.showBrandName);
+  }
+  if (typeof sanitized.showBrandLogo === 'boolean') {
+    sanitized.showBrandLogo = Boolean(sanitized.showBrandLogo);
+  }
+  if (typeof sanitized.announcementBar === 'string') {
+    sanitized.announcementBar = sanitized.announcementBar.trim();
+  }
   if (typeof sanitized.lookDiscountRate === 'number') {
     sanitized.lookDiscountRate = Math.min(0.5, Math.max(0, sanitized.lookDiscountRate));
   }
@@ -39,18 +62,30 @@ export async function PUT(request: NextRequest) {
   if (typeof sanitized.defaultLowStockThreshold === 'number') {
     sanitized.defaultLowStockThreshold = Math.max(1, Math.round(sanitized.defaultLowStockThreshold));
   }
+  if (Array.isArray(body.paymentMethods)) {
+    sanitized.paymentMethods = sanitizePaymentMethods(body.paymentMethods);
+  }
 
   const settings = mutateDb((db) => {
     db.storeSettings = {
       ...db.storeSettings,
       ...sanitized,
     };
+    const nameLabel =
+      db.storeSettings.showBrandName && db.storeSettings.brandName
+        ? `Marque « ${db.storeSettings.brandName} »`
+        : 'Nom de marque supprimé/masqué';
+    const logoLabel =
+      db.storeSettings.showBrandLogo && db.storeSettings.brandLogo
+        ? 'Logo actif'
+        : 'Logo supprimé/masqué';
+    const activePayCount = (db.storeSettings.paymentMethods ?? []).filter((m) => m.active).length;
     appendAuditLog(db, {
       ...actor,
       module: 'settings',
       action: 'Mise à jour paramètres',
-      target: 'Configuration Rak Group',
-      details: `Look ${Math.round(db.storeSettings.lookDiscountRate * 100)}% · Livraison offerte dès ${db.storeSettings.freeShippingThreshold} FCFA`,
+      target: db.storeSettings.storeName || db.storeSettings.brandName || 'Configuration Boutique',
+      details: `${nameLabel} · ${logoLabel} · ${activePayCount} moyen(s) de paiement · Look ${Math.round(db.storeSettings.lookDiscountRate * 100)}%`,
     });
     return db.storeSettings;
   });

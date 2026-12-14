@@ -12,7 +12,15 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const rawFolder = searchParams.get('folder');
   const folder: UploadFolder | undefined =
-    rawFolder === 'categories' ? 'categories' : rawFolder === 'products' ? 'products' : undefined;
+    rawFolder === 'categories'
+      ? 'categories'
+      : rawFolder === 'products'
+        ? 'products'
+        : rawFolder === 'branding'
+          ? 'branding'
+          : rawFolder === 'brands'
+            ? 'brands'
+            : undefined;
 
   const items = await listUploadedAssets(folder);
   return NextResponse.json({
@@ -30,7 +38,14 @@ export async function POST(request: Request) {
     }
 
     const rawFolder = formData.get('folder');
-    const folder: UploadFolder = rawFolder === 'categories' ? 'categories' : 'products';
+    const folder: UploadFolder =
+      rawFolder === 'categories'
+        ? 'categories'
+        : rawFolder === 'branding'
+          ? 'branding'
+          : rawFolder === 'brands'
+            ? 'brands'
+            : 'products';
 
     const rawTarget = formData.get('target');
     const target: UploadTarget =

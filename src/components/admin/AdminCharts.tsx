@@ -15,7 +15,9 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { INITIAL_BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
+import type { Brand } from '@/lib/types';
 import type {
   CustomerSegmentStat,
   MonthlyRevenuePoint,
@@ -161,44 +163,51 @@ export function MiniSparkline({
  * ========================================================================== */
 type RevenueChartMode = 'area' | 'stacked' | 'brands';
 
+function pointBrandValue(pt: MonthlyRevenuePoint, b: BrandId): number {
+  if (pt.byBrand && typeof pt.byBrand[b] === 'number') return pt.byBrand[b];
+  if (b === 'essence') return pt.essence ?? 0;
+  if (b === 'hair') return pt.hair ?? 0;
+  if (b === 'sandale') return pt.sandale ?? 0;
+  if (b === 'epices') return pt.epices ?? 0;
+  return 0;
+}
+
 export function RevenueAnalyticsChart({
   series,
   brandScope,
   growthPct,
   onExportCsv,
+  brands = INITIAL_BRANDS,
 }: {
   series: MonthlyRevenuePoint[];
   brandScope: BrandId | 'all';
   growthPct: number;
   onExportCsv?: () => void;
+  brands?: Brand[];
 }) {
+  const brandIds = useMemo(() => brands.map((b) => b.id), [brands]);
   const [mode, setMode] = useState<RevenueChartMode>('area');
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const [activeBrands, setActiveBrands] = useState<Record<BrandId, boolean>>({
-    essence: true,
-    hair: true,
-    sandale: true,
-    epices: true,
-  });
+  const [disabledBrands, setDisabledBrands] = useState<Record<string, boolean>>({});
 
   const visibleBrands: BrandId[] = useMemo(() => {
     if (brandScope !== 'all') return [brandScope];
-    const selected = BRAND_ORDER.filter((b) => activeBrands[b]);
-    return selected.length > 0 ? selected : BRAND_ORDER;
-  }, [activeBrands, brandScope]);
+    const selected = brandIds.filter((b) => !disabledBrands[b]);
+    return selected.length > 0 ? selected : brandIds;
+  }, [disabledBrands, brandScope, brandIds]);
 
   function toggleBrand(brand: BrandId) {
     if (brandScope !== 'all') return;
-    setActiveBrands((prev) => {
-      const enabledCount = BRAND_ORDER.filter((b) => prev[b]).length;
-      if (prev[brand] && enabledCount <= 1) return prev;
+    setDisabledBrands((prev) => {
+      const enabledCount = brandIds.filter((b) => !prev[b]).length;
+      if (!prev[brand] && enabledCount <= 1) return prev;
       return { ...prev, [brand]: !prev[brand] };
     });
   }
 
   const enrichedSeries = useMemo(() => {
     return series.map((pt) => {
-      const filteredTotal = visibleBrands.reduce((s, b) => s + pt[b], 0);
+      const filteredTotal = visibleBrands.reduce((s, b) => s + pointBrandValue(pt, b), 0);
       return {
         ...pt,
         filteredTotal,
@@ -229,7 +238,7 @@ export function RevenueAnalyticsChart({
     if (mode === 'brands') {
       const maxBrand = Math.max(
         1,
-        ...enrichedSeries.flatMap((pt) => visibleBrands.map((b) => pt[b]))
+        ...enrichedSeries.flatMap((pt) => visibleBrands.map((b) => pointBrandValue(pt, b)))
       );
       return maxBrand * 1.18;
     }
@@ -387,22 +396,19 @@ export function RevenueAnalyticsChart({
                   <stop offset="70%" stopColor="#C8A972" stopOpacity="0.1" />
                   <stop offset="100%" stopColor="#B08D57" stopOpacity="0.01" />
                 </linearGradient>
-                <linearGradient id="rak-chart-essence-area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={BRANDS.essence.color} stopOpacity="0.22" />
-                  <stop offset="100%" stopColor={BRANDS.essence.color} stopOpacity="0.01" />
-                </linearGradient>
-                <linearGradient id="rak-chart-hair-area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={BRANDS.hair.color} stopOpacity="0.22" />
-                  <stop offset="100%" stopColor={BRANDS.hair.color} stopOpacity="0.01" />
-                </linearGradient>
-                <linearGradient id="rak-chart-sandale-area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={BRANDS.sandale.color} stopOpacity="0.22" />
-                  <stop offset="100%" stopColor={BRANDS.sandale.color} stopOpacity="0.01" />
-                </linearGradient>
-                <linearGradient id="rak-chart-epices-area" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={BRANDS.epices.color} stopOpacity="0.22" />
-                  <stop offset="100%" stopColor={BRANDS.epices.color} stopOpacity="0.01" />
-                </linearGradient>
+                {brands.map((brand) => (
+                  <linearGradient
+                    key={brand.id}
+                    id={`rak-chart-${brand.id}-area`}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop offset="0%" stopColor={brand.color} stopOpacity="0.22" />
+                    <stop offset="100%" stopColor={brand.color} stopOpacity="0.01" />
+                  </linearGradient>
+                ))}
               </defs>
 
               {/* Horizontal Gridlines & Y Labels */}
@@ -526,7 +532,7 @@ export function RevenueAnalyticsChart({
                         style={{ transition: 'opacity 0.18s ease' }}
                       >
                         {orderedForStack.map((b, layerIdx) => {
-                          const val = pt[b];
+                          const val = pointBrandValue(pt, b);
                           const h = Math.max(0, (val / maxYValue) * plotH);
                           if (h <= 0.5) return null;
                           const y = currentTop - h;
@@ -540,7 +546,7 @@ export function RevenueAnalyticsChart({
                               width={barWidth}
                               height={Math.max(2, h - 1.5)}
                               rx={isTopLayer ? 5 : 2}
-                              fill={BRANDS[b].color}
+                              fill={getBrandOrFallback(b, brands).color}
                             />
                           );
                         })}
@@ -566,9 +572,9 @@ export function RevenueAnalyticsChart({
                   {visibleBrands.map((b) => {
                     const bPts: ChartPoint[] = enrichedSeries.map((pt, idx) => ({
                       x: xAt(idx),
-                      y: yAt(pt[b]),
+                      y: yAt(pointBrandValue(pt, b)),
                     }));
-                    const color = BRANDS[b].color;
+                    const color = getBrandOrFallback(b, brands).color;
                     return (
                       <g key={b}>
                         <path
@@ -671,18 +677,20 @@ export function RevenueAnalyticsChart({
                 </div>
                 <div className="bo-tooltip-brands">
                   {visibleBrands.map((b) => {
+                    const val = pointBrandValue(activePoint, b);
+                    const bInfo = getBrandOrFallback(b, brands);
                     const share =
                       activePoint.filteredTotal > 0
-                        ? Math.round((activePoint[b] / activePoint.filteredTotal) * 100)
+                        ? Math.round((val / activePoint.filteredTotal) * 100)
                         : 0;
                     return (
                       <div key={b} className="bo-tooltip-row">
                         <span className="bo-tooltip-brand">
-                          <i style={{ background: BRANDS[b].color }} />
-                          {BRANDS[b].name}
+                          <i style={{ background: bInfo.color }} />
+                          {bInfo.name}
                         </span>
                         <span>
-                          {formatFcfa(activePoint[b])} <small>({share} %)</small>
+                          {formatFcfa(val)} <small>({share} %)</small>
                         </span>
                       </div>
                     );
@@ -695,8 +703,9 @@ export function RevenueAnalyticsChart({
           {/* Interactive Legend */}
           <div className="bo-chart-legend">
             <div className="bo-chart-legend-group">
-              {(brandScope === 'all' ? BRAND_ORDER : [brandScope]).map((b) => {
+              {(brandScope === 'all' ? brandIds : [brandScope]).map((b) => {
                 const isOn = visibleBrands.includes(b);
+                const bInfo = getBrandOrFallback(b, brands);
                 return (
                   <button
                     key={b}
@@ -705,8 +714,8 @@ export function RevenueAnalyticsChart({
                     className={`bo-chart-legend-btn${isOn ? ' active' : ''}`}
                     onClick={() => toggleBrand(b)}
                   >
-                    <i style={{ background: BRANDS[b].color }} />
-                    <span>{BRANDS[b].name}</span>
+                    <i style={{ background: bInfo.color }} />
+                    <span>{bInfo.name}</span>
                   </button>
                 );
               })}
@@ -734,6 +743,7 @@ export function BrandRevenueDonutChart({
   totalBrandNet,
   brandScope,
   onExportCsv,
+  brands = INITIAL_BRANDS,
 }: {
   brandNet: Record<BrandId, number>;
   brandGross: Record<BrandId, number>;
@@ -741,29 +751,31 @@ export function BrandRevenueDonutChart({
   totalBrandNet: number;
   brandScope: BrandId | 'all';
   onExportCsv: () => void;
+  brands?: Brand[];
 }) {
   const [hoveredBrand, setHoveredBrand] = useState<BrandId | null>(null);
-  const visibleBrands = brandScope === 'all' ? BRAND_ORDER : [brandScope];
+  const visibleBrands = brandScope === 'all' ? brands.map((b) => b.id) : [brandScope];
   const radius = 82;
   const circumference = 2 * Math.PI * radius;
-  const effectiveTotal = visibleBrands.reduce((s, b) => s + brandNet[b], 0);
+  const effectiveTotal = visibleBrands.reduce((s, b) => s + (brandNet[b] ?? 0), 0);
 
   const segments = useMemo(() => {
-    const nonZeroCount = visibleBrands.filter((b) => brandNet[b] > 0).length;
+    const nonZeroCount = visibleBrands.filter((b) => (brandNet[b] ?? 0) > 0).length;
     const gap = nonZeroCount > 1 ? 4 : 0;
     let offset = 0;
     return visibleBrands.map((b) => {
-      const value = brandNet[b];
+      const bInfo = getBrandOrFallback(b, brands);
+      const value = brandNet[b] ?? 0;
       const pct = effectiveTotal > 0 ? (value / effectiveTotal) * 100 : 0;
       const rawLength = (pct / 100) * circumference;
       const dashLength = Math.max(0, rawLength - gap);
       const seg = {
         brand: b,
-        name: BRANDS[b].name,
-        color: BRANDS[b].color,
+        name: bInfo.name,
+        color: bInfo.color,
         net: value,
-        gross: brandGross[b],
-        discount: brandDiscount[b],
+        gross: brandGross[b] ?? 0,
+        discount: brandDiscount[b] ?? 0,
         pct: Math.round(pct),
         dashArray: `${dashLength.toFixed(2)} ${(circumference - dashLength).toFixed(2)}`,
         dashOffset: -offset,
@@ -771,7 +783,7 @@ export function BrandRevenueDonutChart({
       offset += rawLength;
       return seg;
     });
-  }, [brandDiscount, brandGross, brandNet, circumference, effectiveTotal, visibleBrands]);
+  }, [brandDiscount, brandGross, brandNet, brands, circumference, effectiveTotal, visibleBrands]);
 
   const focusedSeg = hoveredBrand ? segments.find((s) => s.brand === hoveredBrand) ?? null : null;
 
@@ -850,7 +862,7 @@ export function BrandRevenueDonutChart({
                 <b>{formatAxisFcfa(totalBrandNet)}</b>
                 <small>
                   {visibleBrands.length === 1
-                    ? BRANDS[visibleBrands[0]].name
+                    ? getBrandOrFallback(visibleBrands[0], brands).name
                     : `${visibleBrands.length} univers`}
                 </small>
               </>
@@ -1120,7 +1132,13 @@ export function OrderPipelineChart({
 /* ============================================================================
  * 6. TOP PRODUCTS RANKED BAR CHART
  * ========================================================================== */
-export function TopProductsChart({ topProducts }: { topProducts: TopProductStat[] }) {
+export function TopProductsChart({
+  topProducts,
+  brands = INITIAL_BRANDS,
+}: {
+  topProducts: TopProductStat[];
+  brands?: Brand[];
+}) {
   const maxRev = Math.max(1, ...topProducts.map((tp) => tp.revenue));
 
   return (
@@ -1138,7 +1156,7 @@ export function TopProductsChart({ topProducts }: { topProducts: TopProductStat[
         <div className="bo-rank-list">
           {topProducts.map((tp) => {
             const ratioPct = Math.round((tp.revenue / maxRev) * 100);
-            const brand = BRANDS[tp.brand];
+            const brand = getBrandOrFallback(tp.brand, brands);
             return (
               <div key={tp.id} className="bo-rank-row">
                 <div className="bo-rank-row-top">

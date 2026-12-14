@@ -2,16 +2,21 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { BRANDS } from '@/data/seed';
 import type { BrandId, Product } from '@/lib/types';
+import { useMarketplace } from './MarketplaceContext';
 import { ProductCard } from './ProductCard';
 
 type ShowcaseTab = 'all' | BrandId | 'special';
 
 export function HomeInteractiveShowcase({ products }: { products: Product[] }) {
+  const { brands } = useMarketplace();
   const [tab, setTab] = useState<ShowcaseTab>('all');
 
   const counts = useMemo(() => {
+    const byBrand: Record<string, number> = {};
+    for (const p of products) {
+      byBrand[p.brand] = (byBrand[p.brand] ?? 0) + 1;
+    }
     const special = products.filter(
       (p) =>
         p.cat === 'Coffrets' ||
@@ -21,10 +26,7 @@ export function HomeInteractiveShowcase({ products }: { products: Product[] }) {
     ).length;
     return {
       all: products.length,
-      essence: products.filter((p) => p.brand === 'essence').length,
-      hair: products.filter((p) => p.brand === 'hair').length,
-      sandale: products.filter((p) => p.brand === 'sandale').length,
-      epices: products.filter((p) => p.brand === 'epices').length,
+      byBrand,
       special,
     };
   }, [products]);
@@ -35,6 +37,13 @@ export function HomeInteractiveShowcase({ products }: { products: Product[] }) {
       const ids = ['h1', 'e1', 's1', 'p1', 'e5', 'h3', 's5', 'p4'];
       const byId = new Map(products.map((p) => [p.id, p]));
       list = ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
+      // Also include top products from any newly added custom brands
+      for (const b of brands) {
+        if (!list.some((p) => p.brand === b.id)) {
+          const firstCustom = products.find((p) => p.brand === b.id && p.active !== false);
+          if (firstCustom) list.push(firstCustom);
+        }
+      }
     } else if (tab === 'special') {
       list = products.filter(
         (p) =>
@@ -47,14 +56,16 @@ export function HomeInteractiveShowcase({ products }: { products: Product[] }) {
       list = products.filter((p) => p.brand === tab).slice(0, 8);
     }
     return list;
-  }, [products, tab]);
+  }, [products, tab, brands]);
 
   const tabs: Array<{ id: ShowcaseTab; label: string; count: number; dot?: string }> = [
     { id: 'all', label: 'Toute la Maison', count: counts.all },
-    { id: 'essence', label: BRANDS.essence.name, count: counts.essence, dot: BRANDS.essence.color },
-    { id: 'hair', label: BRANDS.hair.name, count: counts.hair, dot: BRANDS.hair.color },
-    { id: 'sandale', label: BRANDS.sandale.name, count: counts.sandale, dot: BRANDS.sandale.color },
-    { id: 'epices', label: BRANDS.epices.name, count: counts.epices, dot: BRANDS.epices.color },
+    ...brands.map((b) => ({
+      id: b.id,
+      label: b.name,
+      count: counts.byBrand[b.id] ?? 0,
+      dot: b.color,
+    })),
     { id: 'special', label: 'Coffrets & Séries limitées', count: counts.special },
   ];
 

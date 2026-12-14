@@ -1,8 +1,6 @@
 import { notFound } from 'next/navigation';
 import { BrandCatalogClient } from '@/components/BrandCatalogClient';
-import { BRANDS } from '@/data/seed';
 import { readDb } from '@/lib/store';
-import type { BrandId } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,11 +13,12 @@ export default async function BrandPage({
 }) {
   const { brand } = await params;
   const { cat } = await searchParams;
-  if (!(brand in BRANDS)) {
+  const db = readDb();
+  const baseBrand = db.brands.find((b) => b.id === brand);
+  if (!baseBrand) {
     notFound();
   }
-  const brandId = brand as BrandId;
-  const db = readDb();
+  const brandId = baseBrand.id;
   const products = db.products.filter((p) => p.brand === brandId);
   const banner = db.brandBanners.find((b) => b.brand === brandId && b.active);
 
@@ -27,7 +26,6 @@ export default async function BrandPage({
     .filter((c) => c.brand === brandId && c.active)
     .sort((a, b) => a.order - b.order)
     .map((c) => c.name);
-  const baseBrand = BRANDS[brandId];
   const mergedBrand = {
     ...baseBrand,
     cats: Array.from(new Set([...dynamicCats, ...baseBrand.cats])),

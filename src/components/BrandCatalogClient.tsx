@@ -109,7 +109,7 @@ export function BrandCatalogClient({
       (p) =>
         p.active !== false &&
         (!cats.length || cats.includes(p.cat)) &&
-        (!attrs.length || attrs.some((v) => attr.test(p, v))) &&
+        (!attrs.length || !attr || attrs.some((v) => attr.test(p, v))) &&
         (!onlyNewOrLimited || p.badge === 'Nouveau' || Boolean(p.limited) || p.badge === 'Série limitée') &&
         (!onlyInStock || p.stock > 0) &&
         priceFrom(p) <= maxPrice
@@ -206,41 +206,43 @@ export function BrandCatalogClient({
             ))}
           </div>
 
-          <div className="filter-group">
-            <h4>{attr.label}</h4>
-            {attr.grid ? (
-              <>
-                <div className="size-filter">
-                  {attr.values.map((v) => (
-                    <button
-                      key={v}
-                      className={`opt ${attrs.includes(v) ? 'active' : ''}`}
-                      onClick={() => toggle(attrs, setAttrs, v)}
-                    >
-                      {v}
+          {attr && (
+            <div className="filter-group">
+              <h4>{attr.label}</h4>
+              {attr.grid ? (
+                <>
+                  <div className="size-filter">
+                    {attr.values.map((v) => (
+                      <button
+                        key={v}
+                        className={`opt ${attrs.includes(v) ? 'active' : ''}`}
+                        onClick={() => toggle(attrs, setAttrs, v)}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="hint">
+                    Pas sûre ?{' '}
+                    <button type="button" className="link" onClick={openSizeGuide}>
+                      Guide des pointures
                     </button>
-                  ))}
-                </div>
-                <p className="hint">
-                  Pas sûre ?{' '}
-                  <button type="button" className="link" onClick={openSizeGuide}>
-                    Guide des pointures
-                  </button>
-                </p>
-              </>
-            ) : (
-              attr.values.map((v) => (
-                <label key={v} className="check">
-                  <input
-                    type="checkbox"
-                    checked={attrs.includes(v)}
-                    onChange={() => toggle(attrs, setAttrs, v)}
-                  />
-                  {v}
-                </label>
-              ))
-            )}
-          </div>
+                  </p>
+                </>
+              ) : (
+                attr.values.map((v) => (
+                  <label key={v} className="check">
+                    <input
+                      type="checkbox"
+                      checked={attrs.includes(v)}
+                      onChange={() => toggle(attrs, setAttrs, v)}
+                    />
+                    {v}
+                  </label>
+                ))
+              )}
+            </div>
+          )}
 
           <div className="filter-group">
             <h4>Disponibilité &amp; éditions</h4>

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Check, Download, History, Lock, Plus, ShieldCheck, Trash2, Users, X } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { ALL_ADMIN_MODULES, ROLE_CONFIG, canAccessModule, downloadCsv, toCsv } from '@/lib/admin-helpers';
 import type { AdminRole, StaffUser } from '@/lib/types';
 import type { AdminContextProps } from './AdminShell';
@@ -165,7 +165,7 @@ export function TeamSecurityModule({
                         <span className="bo-pill">
                           {roleDef.brandScope === 'all'
                             ? 'Groupe (3 marques)'
-                            : BRANDS[roleDef.brandScope].name}
+                            : getBrandOrFallback(roleDef.brandScope, db.brands).name}
                         </span>
                       </td>
                       <td>
@@ -255,7 +255,7 @@ export function TeamSecurityModule({
                     return (
                       <td key={rk}>
                         <span className="bo-pill">
-                          {sc === 'all' ? 'Groupe' : BRANDS[sc].name}
+                          {sc === 'all' ? 'Groupe' : getBrandOrFallback(sc, db.brands).name}
                         </span>
                       </td>
                     );

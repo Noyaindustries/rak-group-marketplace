@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, Download, History, Layers, Ruler, Sparkles } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { computeAnalytics, downloadCsv, toCsv } from '@/lib/admin-helpers';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
 import type { AdminContextProps } from './AdminShell';
@@ -110,7 +110,7 @@ export function InventoryModule({
     const rows = scopedMovements.map((m) => [
       m.createdAt,
       m.productName,
-      BRANDS[m.brand].name,
+      getBrandOrFallback(m.brand, db.brands).name,
       m.type,
       m.delta,
       m.previousStock,
@@ -216,9 +216,12 @@ export function InventoryModule({
                     <td>
                       <span
                         className="bo-pill"
-                        style={{ background: BRANDS[p.brand].soft, color: BRANDS[p.brand].color }}
+                        style={{
+                          background: getBrandOrFallback(p.brand, db.brands).soft,
+                          color: getBrandOrFallback(p.brand, db.brands).color,
+                        }}
                       >
-                        {BRANDS[p.brand].name}
+                        {getBrandOrFallback(p.brand, db.brands).name}
                       </span>
                     </td>
                     <td>
@@ -355,7 +358,7 @@ export function InventoryModule({
                 <div>
                   <b>{p.name}</b>{' '}
                   <span className="bo-pill" style={{ marginLeft: 6 }}>
-                    {BRANDS[p.brand].name}
+                    {getBrandOrFallback(p.brand, db.brands).name}
                   </span>
                   {p.limited && (
                     <div style={{ fontSize: 12.5, marginTop: 4 }}>
@@ -401,7 +404,7 @@ export function InventoryModule({
                   <td>
                     <b>{a.productName}</b>
                     <div className="muted" style={{ fontSize: 12 }}>
-                      {BRANDS[a.brand].name}
+                      {getBrandOrFallback(a.brand, db.brands).name}
                     </div>
                   </td>
                   <td>{a.variantLabel}</td>

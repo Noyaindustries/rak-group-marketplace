@@ -15,7 +15,8 @@ export async function POST(request: NextRequest) {
     for (const item of body.products!) {
       if (!item.name || !item.brand || !item.cat) continue;
       const existingCount = db.products.filter((p) => p.brand === item.brand).length;
-      const product = buildNewProduct(item, existingCount);
+      const brandRecord = db.brands.find((b) => b.id === item.brand);
+      const product = buildNewProduct(item, existingCount, brandRecord);
       db.products.unshift(product);
       inserted.push(product);
     }

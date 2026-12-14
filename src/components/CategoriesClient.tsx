@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, FolderOpen, Search, Sparkles } from 'lucide-react';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
+import { useMarketplace } from '@/components/MarketplaceContext';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
 import type { BrandId, Category, Product } from '@/lib/types';
 
@@ -14,6 +15,7 @@ export function CategoriesClient({
   categories: Category[];
   products: Product[];
 }) {
+  const { branding, brands, brandMap } = useMarketplace();
   const [brandFilter, setBrandFilter] = useState<'all' | BrandId>('all');
   const [query, setQuery] = useState('');
 
@@ -22,12 +24,12 @@ export function CategoriesClient({
     return categories.filter((c) => {
       if (!c.active) return false;
       if (brandFilter !== 'all' && c.brand !== brandFilter) return false;
-      if (q && !`${c.name} ${c.description} ${BRANDS[c.brand].name}`.toLowerCase().includes(q)) {
+      if (q && !`${c.name} ${c.description} ${getBrandOrFallback(c.brand, brandMap).name}`.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [categories, brandFilter, query]);
+  }, [categories, brandFilter, query, brandMap]);
 
   return (
     <div className="container" style={{ paddingBottom: 84 }}>
@@ -35,7 +37,11 @@ export function CategoriesClient({
         <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <FolderOpen size={12} color="#B08D57" /> Collections &amp; Catégories
         </div>
-        <h1>Toutes les catégories Rak&apos;ne</h1>
+        <h1>
+          {branding.showName && branding.name
+            ? `Toutes les catégories ${branding.name}`
+            : 'Toutes nos catégories'}
+        </h1>
         <p className="muted" style={{ marginTop: 8, maxWidth: 640 }}>
           Explorez nos quatre maisons par catégorie : eaux de parfum, perruques 100 % Remy,
           sandales artisanales, séries limitées et épices 100 % bio.
@@ -51,15 +57,15 @@ export function CategoriesClient({
           >
             Toutes ({categories.filter((c) => c.active).length})
           </button>
-          {BRAND_ORDER.map((b) => (
+          {brands.map((brand) => (
             <button
-              key={b}
+              key={brand.id}
               type="button"
-              className={`showcase-tab ${brandFilter === b ? 'active' : ''}`}
-              onClick={() => setBrandFilter(b)}
+              className={`showcase-tab ${brandFilter === brand.id ? 'active' : ''}`}
+              onClick={() => setBrandFilter(brand.id)}
             >
-              <i className="ux-dot" style={{ background: BRANDS[b].color }} />
-              {BRANDS[b].name}
+              <i className="ux-dot" style={{ background: brand.color }} />
+              {brand.name}
             </button>
           ))}
         </div>
@@ -80,7 +86,7 @@ export function CategoriesClient({
       ) : (
         <div className="cat-grid">
           {filtered.map((cat) => {
-            const b = BRANDS[cat.brand];
+            const b = getBrandOrFallback(cat.brand, brandMap);
             const matchingProducts = products.filter(
               (p) => p.brand === cat.brand && p.cat === cat.name
             );

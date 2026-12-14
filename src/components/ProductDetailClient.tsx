@@ -21,7 +21,8 @@ import { ProductCard } from '@/components/ProductCard';
 import { PaymentSecurityBadges } from '@/components/PaymentSecurityBadges';
 import { RatingStars } from '@/components/RatingStars';
 import { useMarketplace } from '@/components/MarketplaceContext';
-import { BRANDS, REVIEWS_BY_BRAND } from '@/data/seed';
+import { REVIEWS_BY_BRAND } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { formatFcfa, unitPrice, variantLabel } from '@/lib/pricing';
 import type { Product, ProductReview, StoreSettings, VariantSelection } from '@/lib/types';
 
@@ -79,8 +80,8 @@ export function ProductDetailClient({
   initialReviews?: ProductReview[];
   settings?: StoreSettings;
 }) {
-  const brand = BRANDS[product.brand];
-  const { favs, toggleFav, addToCart, notify, openSizeGuide, openAdviceModal } = useMarketplace();
+  const { favs, toggleFav, addToCart, notify, openSizeGuide, openAdviceModal, brandMap } = useMarketplace();
+  const brand = getBrandOrFallback(product.brand, brandMap);
 
   const [sel, setSel] = useState<VariantSelection>({
     v: 0,
@@ -803,7 +804,7 @@ export function ProductDetailClient({
                     t: r.comment,
                     reply: r.reply,
                   })),
-                  ...REVIEWS_BY_BRAND[product.brand].map((r) => ({ ...r, reply: undefined })),
+                  ...(REVIEWS_BY_BRAND[product.brand] ?? []).map((r) => ({ ...r, reply: undefined })),
                 ]
                   .filter((r) => ratingFilter === 'all' || r.r === ratingFilter)
                   .map((r, idx) => (

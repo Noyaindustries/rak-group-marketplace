@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_STORE_SETTINGS, INITIAL_DB } from '@/data/seed';
-import type { AdminRole, AuditLog, StoreDb, StoreSettings } from './types';
+import { deriveBrandPalette } from './brands';
+import { DEFAULT_PAYMENT_METHODS, sanitizePaymentMethods } from './payments';
+import type { AdminRole, AuditLog, Brand, StoreDb, StoreSettings } from './types';
 
 function resolveDataDir(): string {
   if (process.env.RAK_DATA_DIR) {
@@ -41,23 +43,70 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
   const baseReviews = Array.isArray(rawDb.reviews) ? rawDb.reviews : seed.reviews;
   const baseStaff = Array.isArray(rawDb.staffUsers) ? rawDb.staffUsers : seed.staffUsers;
 
+  const hydratedBrands: Brand[] =
+    Array.isArray(rawDb.brands) && rawDb.brands.length
+      ? rawDb.brands.map((b, idx) => {
+          const fallbackPalette = deriveBrandPalette(b.color || '#7A3E5C');
+          return {
+            ...b,
+            shortName: b.shortName?.trim() || b.name,
+            color: b.color || fallbackPalette.color,
+            dark: b.dark || fallbackPalette.dark,
+            soft: b.soft || fallbackPalette.soft,
+            bg:
+              Array.isArray(b.bg) && b.bg.length === 2
+                ? b.bg
+                : fallbackPalette.bg,
+            cats: Array.isArray(b.cats) && b.cats.length ? b.cats : ['Nouveautés'],
+            commits: Array.isArray(b.commits) ? b.commits : [],
+            active: b.active !== false,
+            order: typeof b.order === 'number' ? b.order : idx + 1,
+          };
+        })
+      : seed.brands;
+
   const rawSettings: Partial<StoreSettings> = rawDb.storeSettings ?? {};
-  const mergedSettings = {
+  const mergedSettings: StoreSettings = {
     ...DEFAULT_STORE_SETTINGS,
     ...rawSettings,
+    brandName:
+      typeof rawSettings.brandName === 'string'
+        ? rawSettings.brandName
+        : DEFAULT_STORE_SETTINGS.brandName,
+    brandSubtitle:
+      typeof rawSettings.brandSubtitle === 'string'
+        ? rawSettings.brandSubtitle
+        : DEFAULT_STORE_SETTINGS.brandSubtitle,
+    brandLogo:
+      typeof rawSettings.brandLogo === 'string'
+        ? rawSettings.brandLogo
+        : DEFAULT_STORE_SETTINGS.brandLogo,
+    showBrandName:
+      typeof rawSettings.showBrandName === 'boolean'
+        ? rawSettings.showBrandName
+        : DEFAULT_STORE_SETTINGS.showBrandName,
+    showBrandLogo:
+      typeof rawSettings.showBrandLogo === 'boolean'
+        ? rawSettings.showBrandLogo
+        : DEFAULT_STORE_SETTINGS.showBrandLogo,
     storeName:
-      !rawSettings.storeName || rawSettings.storeName === 'Rak Group Marketplace'
-        ? DEFAULT_STORE_SETTINGS.storeName
-        : rawSettings.storeName,
+      typeof rawSettings.storeName === 'string' &&
+      rawSettings.storeName !== 'Rak Group Marketplace'
+        ? rawSettings.storeName
+        : DEFAULT_STORE_SETTINGS.storeName,
     announcementBar:
-      !rawSettings.announcementBar ||
-      rawSettings.announcementBar ===
+      typeof rawSettings.announcementBar === 'string' &&
+      rawSettings.announcementBar !==
         'Livraison offerte dès 40 000 FCFA · −10 % sur votre look complet (3 univers)'
-        ? DEFAULT_STORE_SETTINGS.announcementBar
-        : rawSettings.announcementBar,
+        ? rawSettings.announcementBar
+        : DEFAULT_STORE_SETTINGS.announcementBar,
+    paymentMethods: Array.isArray(rawSettings.paymentMethods)
+      ? sanitizePaymentMethods(rawSettings.paymentMethods)
+      : DEFAULT_PAYMENT_METHODS.map((m) => ({ ...m })),
   };
 
   return {
+    brands: hydratedBrands,
     products: mergeMissingBrand(baseProducts, seed.products, 'epices'),
     categories: mergeMissingBrand(baseCategories, seed.categories, 'epices'),
     authUsers:

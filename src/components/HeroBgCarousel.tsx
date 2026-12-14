@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight, Crown, Pause, Play } from 'lucide-react';
+import { useMarketplace } from '@/components/MarketplaceContext';
 import { ProductArt } from '@/components/ProductArt';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
 import type { Brand, BrandBanner, BrandId, Product } from '@/lib/types';
@@ -12,7 +13,7 @@ interface StackEntry {
   product: Product;
 }
 
-const SLIDE_IMAGES: Record<BrandId, string> = {
+const SLIDE_IMAGES: Record<string, string> = {
   hair: '/images/brands/hair.png',
   essence: '/images/brands/essence.png',
   sandale: '/images/brands/sandale.png',
@@ -26,6 +27,7 @@ export function HeroBgCarousel({
   stackItems: StackEntry[];
   banners?: BrandBanner[];
 }) {
+  const { branding } = useMarketplace();
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -85,7 +87,7 @@ export function HeroBgCarousel({
             className={`hero-bg-slide ${idx === activeIdx ? 'active' : ''}`}
           >
             <img
-              src={brand.cover || SLIDE_IMAGES[brand.id]}
+              src={brand.cover || SLIDE_IMAGES[brand.id] || '/images/brands/essence.png'}
               alt=""
               className="hero-bg-img"
             />
@@ -100,14 +102,19 @@ export function HeroBgCarousel({
           <div>
             <div className="hero-badge hero-badge-glass">
               <Crown size={13} color="#C9A56A" />
-              <span>Rak&apos;ne — Belle Allure · Quatre univers</span>
+              <span>
+                {branding.showName && branding.fullName
+                  ? `${branding.fullName} · Quatre univers`
+                  : 'Quatre univers d’exception'}
+              </span>
             </div>
             <h1>
               L&apos;allure de la tête <em>aux pieds.</em>
             </h1>
             <p className="lead">
-              Rak&apos;ne réunit quatre marques signatures qui accompagnent votre quotidien et vos
-              grandes occasions : se parfumer, se coiffer, se chausser et sublimer votre table en bio.
+              {branding.showName && branding.name
+                ? `${branding.name} réunit quatre marques signatures qui accompagnent votre quotidien et vos grandes occasions : se parfumer, se coiffer, se chausser et sublimer votre table en bio.`
+                : 'Quatre marques signatures qui accompagnent votre quotidien et vos grandes occasions : se parfumer, se coiffer, se chausser et sublimer votre table en bio.'}
             </p>
             <div className="hero-actions">
               <Link className="btn btn-gold" href="/look">
@@ -157,8 +164,16 @@ export function HeroBgCarousel({
                   <span className="hero-card-num" style={{ background: brand.color }}>
                     {brand.zone}
                   </span>
-                  <span className={`hero-card-brand-logo is-${brand.id}`} aria-hidden="true">
-                    <img src={brand.logo} alt="" />
+                  <span
+                    className={`hero-card-brand-logo is-${brand.id}`}
+                    aria-hidden="true"
+                    style={!brand.logo ? { background: brand.color, color: '#fff' } : undefined}
+                  >
+                    {brand.logo ? (
+                      <img src={brand.logo} alt="" />
+                    ) : (
+                      <b style={{ fontSize: 13 }}>{brand.shortName.slice(0, 2).toUpperCase()}</b>
+                    )}
                   </span>
                   <span className="hero-card-price">
                     Dès {formatFcfa(priceFrom(product))}

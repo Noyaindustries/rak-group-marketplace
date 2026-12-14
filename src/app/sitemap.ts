@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { BRAND_ORDER } from '@/data/seed';
+import { getActiveBrands } from '@/lib/brands';
 import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -30,8 +30,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: route === '' ? 1 : 0.8,
   }));
 
-  const brandRoutes = BRAND_ORDER.map((b) => ({
-    url: `${baseUrl}/marques/${b}`,
+  const brandRoutes = getActiveBrands(db.brands).map((b) => ({
+    url: `${baseUrl}/marques/${b.id}`,
     lastModified: now,
     changeFrequency: 'weekly' as const,
     priority: 0.9,

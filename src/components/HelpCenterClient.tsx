@@ -30,7 +30,7 @@ export function HelpCenterClient({
   freeShippingThreshold: number;
   lookDiscountRate: number;
 }) {
-  const { openSizeGuide, openAdviceModal, notify } = useMarketplace();
+  const { openSizeGuide, openAdviceModal, notify, brands } = useMarketplace();
   const [faqCat, setFaqCat] = useState<'Toutes' | FaqItem['cat']>('Toutes');
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState<string>('f1');
@@ -196,18 +196,12 @@ export function HelpCenterClient({
 
       {/* Hygiene & Return Policy Banner */}
       <div className="policy" style={{ marginBottom: 34 }}>
-        <div style={{ background: BRANDS.essence.color }}>
-          <b>Rak&apos;Essence</b>
-          {BRANDS.essence.returns}
-        </div>
-        <div style={{ background: BRANDS.hair.color }}>
-          <b>Rak Hair</b>
-          {BRANDS.hair.returns}
-        </div>
-        <div style={{ background: BRANDS.sandale.color }}>
-          <b>Mo Sandale</b>
-          {BRANDS.sandale.returns}
-        </div>
+        {brands.map((brand) => (
+          <div key={brand.id} style={{ background: brand.color }}>
+            <b>{brand.name}</b>
+            {brand.returns}
+          </div>
+        ))}
       </div>
 
       {/* FAQ Search & Categories */}

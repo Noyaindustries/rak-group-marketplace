@@ -17,9 +17,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
-import { PaymentSecurityBadges } from '@/components/PaymentSecurityBadges';
+import { PaymentMethodIcon, PaymentSecurityBadges } from '@/components/PaymentSecurityBadges';
 import { useMarketplace } from '@/components/MarketplaceContext';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
+import { resolvePaymentMethods } from '@/lib/payments';
 import {
   FREE_SHIPPING_THRESHOLD,
   PAYMENT_OPTIONS,
@@ -47,11 +48,24 @@ export function CheckoutClient({
     : 'domicile';
   const initialGiftWrap = searchParams.get('gift') === '1';
   const initialGiftMsg = searchParams.get('giftMsg') ?? '';
-  const { cart, clearCart, notify } = useMarketplace();
+  const { cart, clearCart, notify, brandMap, storeSettings } = useMarketplace();
+  const activePayMethods = resolvePaymentMethods(storeSettings ?? settings).filter((m) => m.active);
+  const momoMethods = activePayMethods.filter((m) => m.category === 'momo');
+  const momoOperators =
+    momoMethods.length > 0
+      ? momoMethods.map((m) => m.name)
+      : ['Orange Money', 'Wave', 'MTN MoMo', 'Moov Money'];
+  const extraCheckoutMethods = activePayMethods.filter(
+    (m) =>
+      m.category === 'cash' ||
+      m.category === 'bank' ||
+      (m.category === 'wallet' && m.id !== 'paypal' && m.id !== 'apple-pay') ||
+      (m.category === 'card' && m.id !== 'visa' && m.id !== 'mastercard')
+  );
 
   const [shipId, setShipId] = useState<ShippingId>(initialShipId);
   const [payId, setPayId] = useState<PaymentId>('momo');
-  const [momoOperator, setMomoOperator] = useState('Orange Money');
+  const [momoOperator, setMomoOperator] = useState(momoOperators[0] ?? 'Orange Money');
   const [submitting, setSubmitting] = useState(false);
   const [giftWrap, setGiftWrap] = useState(initialGiftWrap);
   const [giftMessage, setGiftMessage] = useState(initialGiftMsg);
@@ -88,6 +102,13 @@ export function CheckoutClient({
     e.preventDefault();
     setSubmitting(true);
     try {
+      const selectedExtra = extraCheckoutMethods.find((m) => m.id === payId);
+      const payLabel = selectedExtra
+        ? selectedExtra.name
+        : payId === 'momo'
+          ? `Mobile Money (${momoOperator})`
+          : PAYMENT_OPTIONS.find((p) => p.id === payId)?.t;
+
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -95,6 +116,7 @@ export function CheckoutClient({
           items: cart,
           shipId,
           payId,
+          payLabel,
           promoCode,
           customerName: `${form.firstName} ${form.lastName}`.trim(),
           email: form.email,
@@ -326,7 +348,7 @@ export function CheckoutClient({
                           Choisissez votre opérateur Mobile Money
                         </label>
                         <div className="momo-grid">
-                          {['Orange Money', 'Wave', 'MTN MoMo', 'Moov Money'].map((op) => (
+                          {momoOperators.map((op) => (
                             <button
                               key={op}
                               type="button"
@@ -348,6 +370,37 @@ export function CheckoutClient({
                         3 mensualités sans frais de <b>{formatFcfa(totals.total / 3)}</b>.
                       </p>
                     )}
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {extraCheckoutMethods.map((method) => (
+              <div key={method.id}>
+                <label className={`radio-card ${payId === method.id ? 'active' : ''}`}>
+                  <input
+                    type="radio"
+                    name="pay"
+                    checked={payId === method.id}
+                    onChange={() => setPayId(method.id)}
+                  />
+                  <span className="rc-ic">
+                    <PaymentMethodIcon method={method} />
+                  </span>
+                  <div>
+                    <b style={{ display: 'block', fontSize: 14.5 }}>{method.name}</b>
+                    <small className="muted">{method.description}</small>
+                  </div>
+                </label>
+                {payId === method.id && (
+                  <div style={{ padding: '8px 4px 12px' }}>
+                    <p className="hint">
+                      {method.category === 'cash'
+                        ? 'Réglez directement à la remise de votre colis (espèces ou TPE).'
+                        : method.category === 'bank'
+                          ? 'Les coordonnées bancaires (IBAN / RIB) vous seront affichées dès la confirmation.'
+                          : `Règlement sécurisé via ${method.name} à la validation de votre commande.`}
+                    </p>
                   </div>
                 )}
               </div>
@@ -388,7 +441,7 @@ export function CheckoutClient({
             {cart.map((item) => {
               const p = byId.get(item.id);
               if (!p) return null;
-              const brand = BRANDS[p.brand];
+              const brand = getBrandOrFallback(p.brand, brandMap);
               const bg = p.bg ?? brand.bg;
               return (
                 <div key={item.key} className="mini">

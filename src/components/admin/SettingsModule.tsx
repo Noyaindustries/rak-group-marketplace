@@ -1,14 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   Check,
   Cloud,
   Download,
+  Eye,
+  EyeOff,
   Gift,
   HardDrive,
+  Home,
+  Image as ImageIcon,
+  ImageOff,
+  Palette,
   Percent,
   RefreshCw,
   RotateCcw,
@@ -16,14 +22,28 @@ import {
   Settings,
   ShieldCheck,
   Store,
+  Trash2,
   Truck,
+  Upload,
 } from 'lucide-react';
-import { DEFAULT_STORE_SETTINGS } from '@/data/seed';
+import { useMarketplace } from '@/components/MarketplaceContext';
+import { DEFAULT_STORE_SETTINGS, MAIN_BRAND } from '@/data/seed';
+import { resolveBrandIdentity } from '@/lib/branding';
+import { resolvePaymentMethods } from '@/lib/payments';
 import { formatFcfa } from '@/lib/pricing';
-import type { StoreSettings } from '@/lib/types';
+import type { PaymentMethodConfig, StoreSettings } from '@/lib/types';
 import type { AdminContextProps } from './AdminShell';
+import { PaymentMethodsSection } from './PaymentMethodsSection';
 
-type SettingsSectionId = 'all' | 'identity' | 'shipping' | 'commercial' | 'governance' | 'system';
+type SettingsSectionId =
+  | 'all'
+  | 'identity'
+  | 'payments'
+  | 'shipping'
+  | 'commercial'
+  | 'governance'
+  | 'system';
+type UploadTarget = 'auto' | 'blob' | 'local';
 
 interface HealthStatus {
   status: string;
@@ -39,12 +59,21 @@ interface HealthStatus {
   };
 }
 
+interface BrandingAsset {
+  url: string;
+  filename: string;
+  size: number;
+  provider: 'vercel-blob' | 'local';
+  uploadedAt: string;
+}
+
 export function SettingsModule({
   db,
   adminFetch,
   refreshDb,
   notify,
 }: AdminContextProps) {
+  const { syncStoreSettings } = useMarketplace();
   const [form, setForm] = useState<StoreSettings>({
     ...DEFAULT_STORE_SETTINGS,
     ...db.storeSettings,
@@ -54,49 +83,256 @@ export function SettingsModule({
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [checkingHealth, setCheckingHealth] = useState(false);
 
+  // Branding logo upload & library state
+  const [logoAssets, setLogoAssets] = useState<BrandingAsset[]>([]);
+  const [blobConfigured, setBlobConfigured] = useState(false);
+  const [uploadTarget, setUploadTarget] = useState<UploadTarget>('auto');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [deletingAssetUrl, setDeletingAssetUrl] = useState<string | null>(null);
+  const logoFileInputRef = useRef<HTMLInputElement | null>(null);
+
   useEffect(() => {
     setForm({ ...DEFAULT_STORE_SETTINGS, ...db.storeSettings });
   }, [db.storeSettings]);
 
-  const checkSystemHealth = useCallback(async (silent = false) => {
-    setCheckingHealth(true);
+  const loadBrandingAssets = useCallback(async () => {
     try {
-      const res = await fetch('/api/health', { cache: 'no-store' });
+      const res = await fetch('/api/upload?folder=branding', { cache: 'no-store' });
       if (res.ok) {
-        const data = (await res.json()) as HealthStatus;
-        setHealth(data);
-        if (!silent) notify('Diagnostic système actualisé.');
+        const data = (await res.json()) as {
+          blobConfigured?: boolean;
+          items?: BrandingAsset[];
+        };
+        setBlobConfigured(Boolean(data.blobConfigured));
+        setLogoAssets(Array.isArray(data.items) ? data.items : []);
       }
-    } finally {
-      setCheckingHealth(false);
+    } catch {
+      // ignore offline errors
     }
-  }, [notify]);
+  }, []);
+
+  const checkSystemHealth = useCallback(
+    async (silent = false) => {
+      setCheckingHealth(true);
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as HealthStatus;
+          setHealth(data);
+          if (!silent) notify('Diagnostic système actualisé.');
+        }
+      } finally {
+        setCheckingHealth(false);
+      }
+    },
+    [notify]
+  );
 
   useEffect(() => {
     void checkSystemHealth(true);
-  }, [checkSystemHealth]);
+    void loadBrandingAssets();
+  }, [checkSystemHealth, loadBrandingAssets]);
 
   const isDirty = useMemo(() => {
     const baseline = { ...DEFAULT_STORE_SETTINGS, ...db.storeSettings };
     return JSON.stringify(form) !== JSON.stringify(baseline);
   }, [form, db.storeSettings]);
 
+  const previewBrand = useMemo(() => resolveBrandIdentity(form), [form]);
+
+  const persistSettings = useCallback(
+    async (nextForm: StoreSettings, successMessage: string) => {
+      setSaving(true);
+      try {
+        const res = await adminFetch('/api/settings', {
+          method: 'PUT',
+          body: JSON.stringify(nextForm),
+        });
+        if (res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { settings?: StoreSettings };
+          const saved = data.settings ? { ...DEFAULT_STORE_SETTINGS, ...data.settings } : nextForm;
+          setForm(saved);
+          syncStoreSettings(saved);
+          await refreshDb();
+          notify(successMessage);
+          return true;
+        }
+        notify('Impossible d’enregistrer les paramètres.');
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [adminFetch, notify, refreshDb, syncStoreSettings]
+  );
+
   async function handleSave(e?: React.FormEvent) {
     if (e) e.preventDefault();
-    setSaving(true);
+    await persistSettings(form, 'Paramètres enregistrés et synchronisés avec la boutique.');
+  }
+
+  function buildNextStoreName(nextBrandName: string, nextBrandSubtitle: string, current: StoreSettings): string {
+    const prevCombined = [current.brandName.trim(), current.brandSubtitle.trim()]
+      .filter(Boolean)
+      .join(' — ');
+    const nextCombined = [nextBrandName.trim(), nextBrandSubtitle.trim()]
+      .filter(Boolean)
+      .join(' — ');
+    if (!current.storeName.trim() || current.storeName.trim() === prevCombined) {
+      return nextCombined;
+    }
+    return current.storeName;
+  }
+
+  async function handleDeleteBrandName() {
+    const nextBrandName = '';
+    const nextShowName = Boolean(form.brandSubtitle.trim()) && form.showBrandName;
+    const nextForm: StoreSettings = {
+      ...form,
+      brandName: nextBrandName,
+      showBrandName: nextShowName,
+      storeName: buildNextStoreName(nextBrandName, form.brandSubtitle, form),
+    };
+    setForm(nextForm);
+    await persistSettings(
+      nextForm,
+      'Nom principal supprimé sur la boutique et le back-office.'
+    );
+  }
+
+  async function handleDeleteBrandSubtitle() {
+    const nextSubtitle = '';
+    const nextShowName = Boolean(form.brandName.trim()) && form.showBrandName;
+    const nextForm: StoreSettings = {
+      ...form,
+      brandSubtitle: nextSubtitle,
+      showBrandName: nextShowName,
+      storeName: buildNextStoreName(form.brandName, nextSubtitle, form),
+    };
+    setForm(nextForm);
+    await persistSettings(nextForm, 'Sous-titre de marque supprimé.');
+  }
+
+  async function handleDeleteAllBrandText() {
+    const nextForm: StoreSettings = {
+      ...form,
+      brandName: '',
+      brandSubtitle: '',
+      showBrandName: false,
+      storeName: '',
+    };
+    setForm(nextForm);
+    await persistSettings(
+      nextForm,
+      'Nom et sous-titre supprimés. La boutique affiche uniquement le logo.'
+    );
+  }
+
+  async function handleDeleteLogo() {
+    const nextForm: StoreSettings = {
+      ...form,
+      brandLogo: '',
+      showBrandLogo: false,
+    };
+    setForm(nextForm);
+    await persistSettings(
+      nextForm,
+      'Logo supprimé sur toute la boutique et le back-office.'
+    );
+  }
+
+  async function handleRestoreDefaultBranding() {
+    const nextForm: StoreSettings = {
+      ...form,
+      brandName: MAIN_BRAND.name,
+      brandSubtitle: MAIN_BRAND.subtitle,
+      brandLogo: MAIN_BRAND.logo,
+      showBrandName: true,
+      showBrandLogo: true,
+      storeName: MAIN_BRAND.fullName,
+    };
+    setForm(nextForm);
+    await persistSettings(
+      nextForm,
+      `Identité d’origine « ${MAIN_BRAND.fullName} » et logo restaurés.`
+    );
+  }
+
+  async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadingLogo(true);
     try {
-      const res = await adminFetch('/api/settings', {
-        method: 'PUT',
-        body: JSON.stringify(form),
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('folder', 'branding');
+      fd.append('target', uploadTarget);
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        asset?: BrandingAsset;
+        error?: string;
+      };
+      if (!res.ok || !data.asset) {
+        notify(data.error || 'Échec du téléversement du logo.');
+        return;
+      }
+
+      const nextForm: StoreSettings = {
+        ...form,
+        brandLogo: data.asset.url,
+        showBrandLogo: true,
+      };
+      setForm(nextForm);
+      await loadBrandingAssets();
+      await persistSettings(
+        nextForm,
+        `Nouveau logo téléversé (${data.asset.provider === 'vercel-blob' ? 'Vercel Blob' : 'Local'}) et appliqué.`
+      );
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function handleSelectLogo(url: string) {
+    const nextForm: StoreSettings = {
+      ...form,
+      brandLogo: url,
+      showBrandLogo: true,
+    };
+    setForm(nextForm);
+    await persistSettings(nextForm, 'Logo sélectionné et appliqué immédiatement.');
+  }
+
+  async function handleRemoveUploadedLogoFile(url: string) {
+    setDeletingAssetUrl(url);
+    try {
+      const res = await fetch(`/api/upload?url=${encodeURIComponent(url)}`, {
+        method: 'DELETE',
       });
       if (res.ok) {
-        await refreshDb();
-        notify('Paramètres enregistrés et synchronisés avec la boutique.');
+        await loadBrandingAssets();
+        if (form.brandLogo === url) {
+          const nextForm: StoreSettings = {
+            ...form,
+            brandLogo: '',
+            showBrandLogo: false,
+          };
+          setForm(nextForm);
+          await persistSettings(nextForm, 'Fichier logo supprimé définitivement et retiré du site.');
+        } else {
+          notify('Fichier logo supprimé du stockage.');
+        }
       } else {
-        notify('Impossible d’enregistrer les paramètres.');
+        notify('Impossible de supprimer ce fichier logo.');
       }
     } finally {
-      setSaving(false);
+      setDeletingAssetUrl(null);
     }
   }
 
@@ -144,11 +380,11 @@ export function SettingsModule({
             <div className="eyebrow">Administration centrale</div>
             <h3>
               <Settings size={19} style={{ verticalAlign: 'middle', marginRight: 7 }} />
-              Paramètres de la Maison Rak Group
+              Paramètres de la boutique
             </h3>
             <p className="muted" style={{ fontSize: 13, marginTop: 4 }}>
-              Pilotez l&apos;identité, les tarifs de livraison FCFA, la remise Look complet, les
-              seuils de stock et la santé technique.
+              Modifiez ou supprimez le nom de marque, le logo, les tarifs de livraison FCFA, la
+              remise Look complet et la gouvernance.
             </p>
           </div>
           <div className="bo-settings-actions">
@@ -177,7 +413,8 @@ export function SettingsModule({
           {(
             [
               ['all', 'Vue complète'],
-              ['identity', 'Identité & Contact'],
+              ['identity', 'Marque, Logo & Contact'],
+              ['payments', 'Moyens de paiement'],
               ['shipping', 'Livraison & Tarifs'],
               ['commercial', 'Look & Fidélité'],
               ['governance', 'Stocks & Vitrine'],
@@ -209,6 +446,360 @@ export function SettingsModule({
       )}
 
       <div className="bo-settings-grid">
+        {/* 0. Gestionnaire Identité Visuelle : Nom [Rak'ne] & Logo */}
+        {showSection('identity') && (
+          <section className="bo-card bo-settings-full">
+            <div className="bo-card-head">
+              <div>
+                <div className="eyebrow">Identité visuelle en direct</div>
+                <h3>
+                  <Palette size={17} style={{ verticalAlign: 'middle', marginRight: 7 }} />
+                  Marque principale ({form.brandName || 'Aucun nom'}) &amp; Logo
+                </h3>
+                <p className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>
+                  Modifiez, masquez ou supprimez le nom principal, le sous-titre et le logo dans
+                  l&apos;en-tête, le pied de page, la connexion et le back-office.
+                </p>
+              </div>
+              <div className="bo-settings-actions">
+                <button
+                  type="button"
+                  className="bo-btn bo-btn-sm"
+                  onClick={() => void handleRestoreDefaultBranding()}
+                  disabled={saving}
+                >
+                  <RotateCcw size={13} /> Restaurer Rak&apos;ne &amp; logo
+                </button>
+                <button
+                  type="submit"
+                  className="bo-btn bo-btn-sm bo-btn-primary"
+                  disabled={saving}
+                >
+                  <Save size={13} /> Appliquer l&apos;identité
+                </button>
+              </div>
+            </div>
+
+            {/* Live Header & Footer Preview */}
+            <div className="bo-brand-preview-grid">
+              <div className="bo-brand-preview-card is-light">
+                <small>Aperçu en-tête boutique (fond clair)</small>
+                <div className="bo-brand-preview-lockup">
+                  {previewBrand.showLogo && (
+                    <span className="bo-brand-preview-logo">
+                      <img src={previewBrand.logo} alt={previewBrand.fullName || 'Logo'} />
+                    </span>
+                  )}
+                  {previewBrand.showName && (
+                    <div className="bo-brand-preview-text">
+                      {previewBrand.name && <b>{previewBrand.name}</b>}
+                      {previewBrand.subtitle && <span>{previewBrand.subtitle}</span>}
+                    </div>
+                  )}
+                  {!previewBrand.showLogo && !previewBrand.showName && (
+                    <span className="bo-brand-empty-chip">
+                      <Home size={14} /> Nom &amp; logo supprimés (icône Accueil seule)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="bo-brand-preview-card is-dark">
+                <small>Aperçu pied de page &amp; back-office (fond sombre)</small>
+                <div className="bo-brand-preview-lockup">
+                  {previewBrand.showLogo && (
+                    <span className="bo-brand-preview-logo">
+                      <img src={previewBrand.logo} alt={previewBrand.fullName || 'Logo'} />
+                    </span>
+                  )}
+                  {previewBrand.showName && (
+                    <div className="bo-brand-preview-text">
+                      {previewBrand.name && <b>{previewBrand.name}</b>}
+                      {previewBrand.subtitle && <span>{previewBrand.subtitle}</span>}
+                    </div>
+                  )}
+                  {!previewBrand.showLogo && !previewBrand.showName && (
+                    <span className="bo-brand-empty-chip is-dark">
+                      <Home size={14} /> Identité masquée / supprimée
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="bo-brand-editor-grid">
+              {/* Column 1 : Brand Name & Subtitle */}
+              <div className="bo-brand-pane">
+                <div className="bo-brand-pane-title">
+                  <b>Nom de la marque &amp; sous-titre</b>
+                  <span className={`bo-pill ${previewBrand.showName ? 'ok' : 'warn'}`}>
+                    {previewBrand.showName ? (
+                      <>
+                        <Eye size={11} /> Visible
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff size={11} /> Supprimé / Masqué
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                <div className="bo-field">
+                  <label htmlFor="bo-brand-name-input">Nom principal (actuellement Rak&apos;ne par défaut)</label>
+                  <div className="bo-input-action-row">
+                    <input
+                      id="bo-brand-name-input"
+                      value={form.brandName}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm((prev) => ({
+                          ...prev,
+                          brandName: val,
+                          showBrandName: val.trim() ? true : prev.showBrandName,
+                          storeName: buildNextStoreName(val, prev.brandSubtitle, prev),
+                        }));
+                      }}
+                      placeholder="Ex. Rak'ne (laisser vide pour supprimer)"
+                    />
+                    <button
+                      type="button"
+                      className="bo-btn bo-btn-sm bo-btn-danger"
+                      onClick={() => void handleDeleteBrandName()}
+                      disabled={saving || !form.brandName}
+                      title="Supprimer le nom principal"
+                    >
+                      <Trash2 size={13} /> Supprimer
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bo-field">
+                  <label htmlFor="bo-brand-subtitle-input">Sous-titre (ex. Belle Allure)</label>
+                  <div className="bo-input-action-row">
+                    <input
+                      id="bo-brand-subtitle-input"
+                      value={form.brandSubtitle}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setForm((prev) => ({
+                          ...prev,
+                          brandSubtitle: val,
+                          showBrandName: val.trim() ? true : prev.showBrandName,
+                          storeName: buildNextStoreName(prev.brandName, val, prev),
+                        }));
+                      }}
+                      placeholder="Ex. Belle Allure (facultatif)"
+                    />
+                    <button
+                      type="button"
+                      className="bo-btn bo-btn-sm bo-btn-danger"
+                      onClick={() => void handleDeleteBrandSubtitle()}
+                      disabled={saving || !form.brandSubtitle}
+                      title="Supprimer le sous-titre"
+                    >
+                      <Trash2 size={13} /> Supprimer
+                    </button>
+                  </div>
+                </div>
+
+                <label className="bo-toggle-row" style={{ marginTop: 4 }}>
+                  <div>
+                    <b>Afficher le texte de la marque</b>
+                    <small className="muted">
+                      Désactivez pour afficher uniquement le logo sans texte à côté
+                    </small>
+                  </div>
+                  <span className="bo-toggle-switch">
+                    <input
+                      type="checkbox"
+                      checked={form.showBrandName}
+                      onChange={(e) =>
+                        setForm({ ...form, showBrandName: e.target.checked })
+                      }
+                    />
+                    <span className="bo-toggle-slider" />
+                  </span>
+                </label>
+
+                <div className="bo-brand-btn-row">
+                  <button
+                    type="button"
+                    className="bo-btn bo-btn-sm bo-btn-danger"
+                    onClick={() => void handleDeleteAllBrandText()}
+                    disabled={saving || (!form.brandName && !form.brandSubtitle && !form.showBrandName)}
+                  >
+                    <Trash2 size={13} /> Supprimer nom &amp; sous-titre
+                  </button>
+                </div>
+              </div>
+
+              {/* Column 2 : Logo Manager */}
+              <div className="bo-brand-pane">
+                <div className="bo-brand-pane-title">
+                  <b>Logo officiel</b>
+                  <span className={`bo-pill ${previewBrand.showLogo ? 'ok' : 'warn'}`}>
+                    {previewBrand.showLogo ? (
+                      <>
+                        <ImageIcon size={11} /> Actif
+                      </>
+                    ) : (
+                      <>
+                        <ImageOff size={11} /> Supprimé / Masqué
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                <div className="bo-logo-stage">
+                  <div className="bo-logo-stage-thumb">
+                    {form.brandLogo ? (
+                      <img src={form.brandLogo} alt="Aperçu du logo" />
+                    ) : (
+                      <div className="bo-logo-stage-empty">
+                        <ImageOff size={22} />
+                        <span>Aucun logo</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bo-logo-stage-actions">
+                    <input
+                      ref={logoFileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                      style={{ display: 'none' }}
+                      onChange={(e) => void handleLogoUpload(e)}
+                    />
+                    <div className="bo-brand-btn-row">
+                      <button
+                        type="button"
+                        className="bo-btn bo-btn-sm bo-btn-primary"
+                        onClick={() => logoFileInputRef.current?.click()}
+                        disabled={uploadingLogo || saving}
+                      >
+                        {uploadingLogo ? (
+                          <RefreshCw size={13} className="spin" />
+                        ) : (
+                          <Upload size={13} />
+                        )}
+                        {uploadingLogo ? 'Téléversement…' : 'Changer / Importer un logo'}
+                      </button>
+                      <button
+                        type="button"
+                        className="bo-btn bo-btn-sm bo-btn-danger"
+                        onClick={() => void handleDeleteLogo()}
+                        disabled={saving || (!form.brandLogo && !form.showBrandLogo)}
+                      >
+                        <Trash2 size={13} /> Supprimer le logo
+                      </button>
+                    </div>
+
+                    <div className="bo-brand-storage-row">
+                      <select
+                        aria-label="Destination de stockage du logo"
+                        value={uploadTarget}
+                        onChange={(e) => setUploadTarget(e.target.value as UploadTarget)}
+                      >
+                        <option value="auto">
+                          Stockage Auto ({blobConfigured ? 'Vercel Blob' : 'Local'})
+                        </option>
+                        <option value="local">Stockage Local (/uploads/branding)</option>
+                        <option value="blob" disabled={!blobConfigured}>
+                          Vercel Blob CDN {blobConfigured ? '(Connecté)' : '(Non configuré)'}
+                        </option>
+                      </select>
+                      <small className="muted">PNG, JPG, WEBP, AVIF · max 5 Mo</small>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bo-field">
+                  <label htmlFor="bo-brand-logo-url">URL ou chemin du logo</label>
+                  <input
+                    id="bo-brand-logo-url"
+                    value={form.brandLogo}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm((prev) => ({
+                        ...prev,
+                        brandLogo: val,
+                        showBrandLogo: val.trim() ? true : prev.showBrandLogo,
+                      }));
+                    }}
+                    placeholder="/images/logos/rakne-belle-allure.jpg ou https://..."
+                  />
+                </div>
+
+                <label className="bo-toggle-row">
+                  <div>
+                    <b>Afficher le logo sur le site</b>
+                    <small className="muted">
+                      Active ou masque le logo sans perdre son fichier
+                    </small>
+                  </div>
+                  <span className="bo-toggle-switch">
+                    <input
+                      type="checkbox"
+                      checked={form.showBrandLogo}
+                      onChange={(e) =>
+                        setForm({ ...form, showBrandLogo: e.target.checked })
+                      }
+                    />
+                    <span className="bo-toggle-slider" />
+                  </span>
+                </label>
+
+                {/* Quick Logo Picker Library */}
+                <div className="bo-logo-library">
+                  <small className="muted">Logos disponibles (cliquer pour appliquer)</small>
+                  <div className="bo-logo-library-grid">
+                    <button
+                      type="button"
+                      className={`bo-logo-chip${form.brandLogo === MAIN_BRAND.logo && form.showBrandLogo ? ' is-selected' : ''}`}
+                      onClick={() => void handleSelectLogo(MAIN_BRAND.logo)}
+                      title="Logo officiel Rak'ne — Belle Allure"
+                    >
+                      <img src={MAIN_BRAND.logo} alt={MAIN_BRAND.fullName} />
+                      <span>Origine</span>
+                    </button>
+
+                    {logoAssets.map((asset) => {
+                      const selected = form.brandLogo === asset.url && form.showBrandLogo;
+                      return (
+                        <div
+                          key={asset.url}
+                          className={`bo-logo-chip-wrap${selected ? ' is-selected' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            className={`bo-logo-chip${selected ? ' is-selected' : ''}`}
+                            onClick={() => void handleSelectLogo(asset.url)}
+                            title={asset.filename}
+                          >
+                            <img src={asset.url} alt={asset.filename} />
+                            <span>{asset.provider === 'vercel-blob' ? 'Blob' : 'Local'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="bo-logo-chip-del"
+                            aria-label={`Supprimer définitivement ${asset.filename}`}
+                            title="Supprimer ce fichier du stockage"
+                            disabled={deletingAssetUrl === asset.url}
+                            onClick={() => void handleRemoveUploadedLogoFile(asset.url)}
+                          >
+                            <Trash2 size={11} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* 1. Identité & Conciergerie */}
         {showSection('identity') && (
           <section className="bo-card">
@@ -224,11 +815,11 @@ export function SettingsModule({
 
             <div className="bo-form-grid">
               <div className="bo-field full">
-                <label>Nom officiel de la boutique</label>
+                <label>Nom officiel de la boutique (métadonnées / factures)</label>
                 <input
-                  required
                   value={form.storeName}
                   onChange={(e) => setForm({ ...form, storeName: e.target.value })}
+                  placeholder="Ex. Rak'ne — Belle Allure"
                 />
               </div>
               <div className="bo-field">
@@ -276,6 +867,20 @@ export function SettingsModule({
               <div>{form.announcementBar || 'Aucun message défini'}</div>
             </div>
           </section>
+        )}
+
+        {/* 1B. Gestionnaire Moyens de Paiement */}
+        {showSection('payments') && (
+          <PaymentMethodsSection
+            methods={resolvePaymentMethods(form)}
+            saving={saving}
+            notify={notify}
+            onUpdateMethods={async (nextMethods: PaymentMethodConfig[], msg: string) => {
+              const nextForm: StoreSettings = { ...form, paymentMethods: nextMethods };
+              setForm(nextForm);
+              return persistSettings(nextForm, msg);
+            }}
+          />
         )}
 
         {/* 2. Livraison & Tarifs FCFA */}
@@ -593,7 +1198,7 @@ export function SettingsModule({
 
               <div className="bo-health-tile">
                 <div className="bo-health-tile-head">
-                  <span>Stockage images produits</span>
+                  <span>Stockage images &amp; logos</span>
                   {health?.blobConfigured ? (
                     <span className="bo-pill ok">
                       <Cloud size={12} /> Vercel Blob

@@ -28,19 +28,20 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Partial<Category>;
     const name = body.name?.trim();
-    const brand = body.brand;
-    if (
-      !name ||
-      (brand !== 'essence' && brand !== 'hair' && brand !== 'sandale' && brand !== 'epices')
-    ) {
+    const brand = body.brand?.trim();
+    if (!name || !brand) {
       return NextResponse.json(
-        { error: 'Nom et marque (essence/hair/sandale/epices) requis.' },
+        { error: 'Nom et marque requis.' },
         { status: 400 }
       );
     }
 
     const { actorName, actorRole } = extractActor(request);
     const created = mutateDb((db) => {
+      const targetBrand = db.brands.find((b) => b.id === brand);
+      if (!targetBrand) {
+        return { invalidBrand: true as const };
+      }
       const exists = db.categories.some(
         (c) => c.brand === brand && c.name.toLowerCase() === name.toLowerCase()
       );
@@ -55,7 +56,9 @@ export async function POST(request: Request) {
             ? '/images/products/h1.png'
             : brand === 'epices'
               ? '/images/products/p1.svg'
-              : '/images/products/s1.png';
+              : brand === 'sandale'
+                ? '/images/products/s1.png'
+                : targetBrand.cover || targetBrand.logo || '/images/products/e1.png';
 
       const cat: Category = {
         id: `cat-${Date.now().toString(36)}`,
@@ -69,6 +72,9 @@ export async function POST(request: Request) {
         order: typeof body.order === 'number' ? body.order : db.categories.length + 1,
       };
       db.categories.push(cat);
+      if (!targetBrand.cats.includes(cat.name)) {
+        targetBrand.cats = [...targetBrand.cats, cat.name];
+      }
       appendAuditLog(db, {
         actorName,
         actorRole,
@@ -77,9 +83,12 @@ export async function POST(request: Request) {
         target: cat.name,
         details: `Nouvelle catégorie ${cat.brand} ajoutée.`,
       });
-      return { conflict: false as const, category: cat };
+      return { conflict: false as const, invalidBrand: false as const, category: cat };
     });
 
+    if (created.invalidBrand) {
+      return NextResponse.json({ error: 'Marque introuvable.' }, { status: 400 });
+    }
     if (created.conflict) {
       return NextResponse.json(
         { error: 'Une catégorie avec ce nom existe déjà pour cette marque.' },
@@ -111,10 +120,7 @@ export async function PUT(request: Request) {
       const prev = db.categories[idx];
       const nextName = body.name?.trim() || prev.name;
       const nextBrand =
-        body.brand === 'essence' ||
-        body.brand === 'hair' ||
-        body.brand === 'sandale' ||
-        body.brand === 'epices'
+        body.brand && db.brands.some((b) => b.id === body.brand)
           ? body.brand
           : prev.brand;
 

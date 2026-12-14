@@ -22,13 +22,17 @@ import { HomeInteractiveShowcase } from '@/components/HomeInteractiveShowcase';
 import { ProductArt } from '@/components/ProductArt';
 import { RatingStars } from '@/components/RatingStars';
 import { ScrollReveal } from '@/components/ScrollReveal';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { resolveBrandIdentity } from '@/lib/branding';
+import { buildBrandMap, getActiveBrands, getBrandOrFallback } from '@/lib/brands';
 import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
 export default function HomePage() {
   const db = readDb();
+  const branding = resolveBrandIdentity(db.storeSettings);
+  const activeBrands = getActiveBrands(db.brands);
+  const brandMap = buildBrandMap(db.brands);
   const byId = new Map(db.products.map((p) => [p.id, p]));
   const lookPct = Math.round(db.storeSettings.lookDiscountRate * 100);
   const activeLooks = db.looks.filter((l) => l.active);
@@ -38,19 +42,30 @@ export default function HomePage() {
     .filter((p) => p.active && !p.code.startsWith('AVOIR-') && !p.code.startsWith('SAV-'))
     .slice(0, 3);
 
-  const stackItems = [
-    { brand: BRANDS.hair, product: byId.get('h1')! },
-    { brand: BRANDS.essence, product: byId.get('e1')! },
-    { brand: BRANDS.sandale, product: byId.get('s1')! },
-    { brand: BRANDS.epices, product: byId.get('p1')! },
-  ].filter((entry) => Boolean(entry.product));
+  const stackItems = activeBrands
+    .map((brand) => {
+      const preferredId =
+        brand.id === 'hair'
+          ? 'h1'
+          : brand.id === 'essence'
+            ? 'e1'
+            : brand.id === 'sandale'
+              ? 's1'
+              : brand.id === 'epices'
+                ? 'p1'
+                : undefined;
+      const product =
+        (preferredId ? byId.get(preferredId) : undefined) ??
+        db.products.find((p) => p.brand === brand.id && p.active !== false);
+      return product ? { brand, product } : null;
+    })
+    .filter((entry): entry is { brand: (typeof activeBrands)[number]; product: (typeof db.products)[number] } =>
+      Boolean(entry)
+    );
 
   const marqueeItems = [
-    "Rak'Essence · Signature olfactive",
-    "Rak'hair · Longueur & densité certifiées",
-    'Mô Sandales · Séries limitées numérotées',
-    'Vos Épices 100% BIO · Terroirs purs',
-    '−10 % dès 3 marques réunies',
+    ...activeBrands.map((b) => `${b.name} · ${b.zone}`),
+    `−${lookPct} % dès 3 marques réunies`,
     'Livraison offerte dès 40 000 FCFA',
     'Un compte · Un panier · Un paiement',
   ];
@@ -142,19 +157,22 @@ export default function HomePage() {
             <div className="home-section-frame">
               <div className="section-head">
                 <div>
-                  <div className="eyebrow">Nos quatre marques</div>
+                  <div className="eyebrow">Nos {activeBrands.length} marques</div>
                   <h2>
-                    Quatre univers, <em>une même exigence</em>
+                    {activeBrands.length} univers, <em>une même exigence</em>
                   </h2>
                 </div>
                 <p className="muted" style={{ maxWidth: 420 }}>
-                  Chaque marque a son identité et son savoir-faire. Toutes partagent l&apos;exigence
-                  Rak&apos;ne — Belle Allure et un panier unique.
+                  Chaque marque a son identité et son savoir-faire. Toutes partagent{' '}
+                  {branding.showName && branding.fullName
+                    ? `l'exigence ${branding.fullName}`
+                    : 'la même exigence'}{' '}
+                  et un panier unique.
                 </p>
               </div>
               <div className="universe-cards">
-                {BRAND_ORDER.map((b) => {
-                  const brand = BRANDS[b];
+                {activeBrands.map((brand) => {
+                  const b = brand.id;
                   return (
                     <Link
                       key={b}
@@ -163,15 +181,22 @@ export default function HomePage() {
                       style={{ background: brand.dark }}
                     >
                       <img
-                        src={brand.cover}
+                        src={brand.cover || '/images/brands/essence.png'}
                         alt={brand.name}
                         className="ucard-img"
                       />
                       <div className="ucard-scrim" />
                       <div className="ucard-top-row">
                         <span className="zone">{brand.verb}</span>
-                        <span className={`ucard-brand-logo is-${b}`}>
-                          <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                        <span
+                          className={`ucard-brand-logo is-${b}`}
+                          style={!brand.logo ? { background: brand.color, color: '#fff' } : undefined}
+                        >
+                          {brand.logo ? (
+                            <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                          ) : (
+                            <b style={{ fontSize: 13 }}>{brand.shortName.slice(0, 2).toUpperCase()}</b>
+                          )}
                         </span>
                       </div>
                       <h3>{brand.name}</h3>
@@ -229,7 +254,7 @@ export default function HomePage() {
                     { p: byId.get('s5')!, z: 'Les pieds' },
                   ].map(({ p, z }) => {
                     if (!p) return null;
-                    const bg = p.bg ?? BRANDS[p.brand].bg;
+                    const bg = p.bg ?? getBrandOrFallback(p.brand, brandMap).bg;
                     return (
                       <div
                         key={p.id}
@@ -318,7 +343,7 @@ export default function HomePage() {
                 ].map((tile) => {
                   const p = byId.get(tile.id);
                   if (!p) return null;
-                  const bg = p.bg ?? BRANDS[p.brand].bg;
+                  const bg = p.bg ?? getBrandOrFallback(p.brand, brandMap).bg;
                   return (
                     <Link key={tile.id} href={`/produits/${tile.id}`} className="tile">
                       <div
@@ -450,7 +475,10 @@ export default function HomePage() {
                 <div className="section-head">
                   <div>
                     <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <BookOpen size={12} /> Le Journal Rak&apos;ne
+                      <BookOpen size={12} />{' '}
+                      {branding.showName && branding.name
+                        ? `Le Journal ${branding.name}`
+                        : 'Le Journal'}
                     </div>
                     <h2>
                       Conseils, rituels &amp; <em>savoir-faire</em>
@@ -462,11 +490,11 @@ export default function HomePage() {
                 </div>
                 <div className="blog-grid">
                   {publishedPosts.map((post) => {
-                    const b = post.brand === 'all' ? null : BRANDS[post.brand];
+                    const b = post.brand === 'all' ? null : getBrandOrFallback(post.brand, brandMap);
                     const coverImg =
                       post.brand === 'all'
                         ? '/images/products/e5.png'
-                        : BRANDS[post.brand].cover;
+                        : b?.cover || '/images/brands/essence.png';
                     return (
                       <Link key={post.id} href="/blog" className="blog-card">
                         <div className="blog-card-media">

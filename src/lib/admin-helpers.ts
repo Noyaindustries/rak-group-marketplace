@@ -1,8 +1,10 @@
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { BRAND_ORDER } from '@/data/seed';
+import { getBrandOrFallback } from './brands';
 import { priceFrom } from './pricing';
 import type {
   AdminModuleId,
   AdminRole,
+  Brand,
   BrandId,
   Order,
   OrderStatus,
@@ -23,6 +25,7 @@ export interface RoleDefinition {
 export const ALL_ADMIN_MODULES: Array<{ id: AdminModuleId; label: string }> = [
   { id: 'overview', label: 'Pilotage & Reporting' },
   { id: 'orders', label: 'Commandes & Logistique' },
+  { id: 'brands', label: 'Marques & Univers' },
   { id: 'catalog', label: 'Catalogue (PIM)' },
   { id: 'inventory', label: 'Stocks & Séries limitées' },
   { id: 'promotions', label: 'Promotions & Look' },
@@ -38,9 +41,9 @@ export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
     id: 'super_admin',
     label: 'Super-Admin Groupe',
     shortLabel: 'Super-Admin',
-    description: 'Accès total aux 4 marques, paramètres financiers, équipe et sécurité.',
+    description: 'Accès total à toutes les marques, paramètres financiers, équipe et sécurité.',
     brandScope: 'all',
-    modules: ['overview', 'orders', 'catalog', 'inventory', 'promotions', 'customers', 'sav', 'content', 'team', 'settings'],
+    modules: ['overview', 'orders', 'brands', 'catalog', 'inventory', 'promotions', 'customers', 'sav', 'content', 'team', 'settings'],
     color: '#1B1613',
   },
   manager_essence: {
@@ -101,9 +104,9 @@ export const ROLE_CONFIG: Record<AdminRole, RoleDefinition> = {
     id: 'marketing',
     label: 'Marketing & Merchandising',
     shortLabel: 'Marketing',
-    description: 'Promotions, ventes flash, looks prêts à porter, blog, bannières et avis.',
+    description: 'Marques, promotions, ventes flash, looks prêts à porter, blog, bannières et avis.',
     brandScope: 'all',
-    modules: ['overview', 'promotions', 'customers', 'content'],
+    modules: ['overview', 'brands', 'promotions', 'customers', 'content'],
     color: '#B08D57',
   },
 };
@@ -123,6 +126,7 @@ export interface MonthlyRevenuePoint {
   hair: number;
   sandale: number;
   epices: number;
+  byBrand: Record<string, number>;
   total: number;
   orders: number;
   aov: number;
@@ -200,9 +204,17 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
   const activeOrders = db.orders.filter((o) => o.status !== 5);
   const scopedOrders = activeOrders.filter((o) => orderMatchesBrand(o, brandScope));
 
-  const brandNet: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
-  const brandGross: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
-  const brandDiscount: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
+  const brandIds = Array.from(
+    new Set([...BRAND_ORDER, ...(db.brands ?? []).map((b) => b.id)])
+  );
+  const brandNet: Record<BrandId, number> = {};
+  const brandGross: Record<BrandId, number> = {};
+  const brandDiscount: Record<BrandId, number> = {};
+  for (const id of brandIds) {
+    brandNet[id] = 0;
+    brandGross[id] = 0;
+    brandDiscount[id] = 0;
+  }
 
   let totalRevenue = 0;
   let multiBrandOrders = 0;
@@ -216,16 +228,16 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
       totalRevenue += line ? line.net : 0;
     }
     for (const b of o.breakdown) {
-      brandGross[b.brand] += b.gross;
-      brandDiscount[b.brand] += b.discountShare;
-      brandNet[b.brand] += b.net;
+      brandGross[b.brand] = (brandGross[b.brand] ?? 0) + b.gross;
+      brandDiscount[b.brand] = (brandDiscount[b.brand] ?? 0) + b.discountShare;
+      brandNet[b.brand] = (brandNet[b.brand] ?? 0) + b.net;
     }
   }
 
   const totalOrders = scopedOrders.length;
   const averageOrderValue = totalOrders > 0 ? Math.round(totalRevenue / totalOrders) : 0;
   const multiBrandRate = totalOrders > 0 ? Math.round((multiBrandOrders / totalOrders) * 100) : 0;
-  const totalBrandNet = BRAND_ORDER.reduce((s, b) => s + brandNet[b], 0);
+  const totalBrandNet = Object.values(brandNet).reduce((s, v) => s + v, 0);
 
   // Sandale size return rate KPI (< 8% target in PRD)
   const sandaleOrdersCount = activeOrders.filter((o) =>
@@ -242,14 +254,15 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
   // Stock metrics
   const defaultThreshold = db.storeSettings?.defaultLowStockThreshold ?? 15;
   const scopedProducts = db.products.filter((p) => brandScope === 'all' || p.brand === brandScope);
-  const stockValueByBrand: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
+  const stockValueByBrand: Record<BrandId, number> = {};
+  for (const id of brandIds) stockValueByBrand[id] = 0;
   let stockValue = 0;
   let lowStockCount = 0;
   let outOfStockCount = 0;
 
   for (const p of db.products) {
     const val = priceFrom(p) * p.stock;
-    stockValueByBrand[p.brand] += val;
+    stockValueByBrand[p.brand] = (stockValueByBrand[p.brand] ?? 0) + val;
   }
   for (const p of scopedProducts) {
     stockValue += priceFrom(p) * p.stock;
@@ -289,6 +302,8 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
       : `${monthNames[dt.getMonth()]} ${String(dt.getFullYear()).slice(-2)}`;
 
     if (!monthMap.has(key)) {
+      const byBrandInit: Record<string, number> = {};
+      for (const id of brandIds) byBrandInit[id] = 0;
       monthMap.set(key, {
         monthKey: key,
         label,
@@ -296,6 +311,7 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
         hair: 0,
         sandale: 0,
         epices: 0,
+        byBrand: byBrandInit,
         total: 0,
         orders: 0,
         aov: 0,
@@ -309,7 +325,11 @@ export function computeAnalytics(db: StoreDb, brandScope: BrandId | 'all' = 'all
     }
     for (const b of o.breakdown) {
       if (brandScope === 'all' || brandScope === b.brand) {
-        point[b.brand] += b.net;
+        if (b.brand === 'essence') point.essence += b.net;
+        else if (b.brand === 'hair') point.hair += b.net;
+        else if (b.brand === 'sandale') point.sandale += b.net;
+        else if (b.brand === 'epices') point.epices += b.net;
+        point.byBrand[b.brand] = (point.byBrand[b.brand] ?? 0) + b.net;
         point.total += b.net;
       }
     }
@@ -531,7 +551,7 @@ function splitCsvLine(line: string, delimiter: string): string[] {
   return result;
 }
 
-export function parseCatalogCsv(csvText: string): CsvImportResult {
+export function parseCatalogCsv(csvText: string, brandsList?: Brand[]): CsvImportResult {
   const cleaned = csvText.replace(/^\uFEFF/, '').trim();
   if (!cleaned) {
     return { valid: [], errors: [{ line: 1, message: 'Fichier CSV vide.' }] };
@@ -575,7 +595,7 @@ export function parseCatalogCsv(csvText: string): CsvImportResult {
 
   for (let i = 1; i < lines.length; i += 1) {
     const cols = splitCsvLine(lines[i], delimiter);
-    const rawBrand = (cols[brandIdx] ?? '').toLowerCase();
+    const rawBrand = (cols[brandIdx] ?? '').toLowerCase().trim();
     let brand: BrandId | null = null;
     if (rawBrand === 'essence' || rawBrand.includes("rak'essence") || rawBrand.includes('essence')) {
       brand = 'essence';
@@ -585,6 +605,15 @@ export function parseCatalogCsv(csvText: string): CsvImportResult {
       brand = 'sandale';
     } else if (rawBrand === 'epices' || rawBrand.includes('épice') || rawBrand.includes('epice') || rawBrand.includes('bio')) {
       brand = 'epices';
+    } else if (brandsList?.length) {
+      const matched = brandsList.find(
+        (b) =>
+          b.id.toLowerCase() === rawBrand ||
+          b.name.toLowerCase() === rawBrand ||
+          b.shortName.toLowerCase() === rawBrand ||
+          rawBrand.includes(b.id.toLowerCase())
+      );
+      if (matched) brand = matched.id;
     }
 
     const name = cols[nameIdx] ?? '';
@@ -592,7 +621,8 @@ export function parseCatalogCsv(csvText: string): CsvImportResult {
     const stock = stockIdx >= 0 ? Number(cols[stockIdx] ?? '20') : 20;
 
     if (!brand) {
-      errors.push({ line: i + 1, message: `Marque inconnue « ${cols[brandIdx] ?? ''} » (attendu : essence, hair, sandale ou epices).` });
+      const expected = (brandsList?.map((b) => b.id) ?? BRAND_ORDER).join(', ');
+      errors.push({ line: i + 1, message: `Marque inconnue « ${cols[brandIdx] ?? ''} » (attendu : ${expected}).` });
       continue;
     }
     if (!name.trim()) {
@@ -604,7 +634,8 @@ export function parseCatalogCsv(csvText: string): CsvImportResult {
       continue;
     }
 
-    const cat = (catIdx >= 0 && cols[catIdx]) || BRANDS[brand].cats[0];
+    const brandInfo = getBrandOrFallback(brand, brandsList);
+    const cat = (catIdx >= 0 && cols[catIdx]) || brandInfo.cats[0] || 'Nouveautés';
     valid.push({
       brand,
       cat,
@@ -622,11 +653,20 @@ export function parseCatalogCsv(csvText: string): CsvImportResult {
 
 export function buildNewProduct(
   body: Partial<Product> & { price?: number },
-  existingCount: number
+  existingCount: number,
+  brandRecord?: Brand
 ): Product {
   const brand = body.brand!;
   const prefix =
-    brand === 'essence' ? 'e' : brand === 'hair' ? 'h' : brand === 'epices' ? 'p' : 's';
+    brand === 'essence'
+      ? 'e'
+      : brand === 'hair'
+        ? 'h'
+        : brand === 'epices'
+          ? 'p'
+          : brand === 'sandale'
+            ? 's'
+            : brand.replace(/[^a-z0-9]/gi, '').slice(0, 2).toLowerCase() || 'm';
   const stock = Math.max(0, Number(body.stock ?? 20));
   const id = `${prefix}${existingCount + 1}-${Date.now().toString(36).slice(-3)}${Math.random()
     .toString(36)
@@ -654,9 +694,12 @@ export function buildNewProduct(
           ? 'wig'
           : brand === 'epices'
             ? 'jar'
-            : 'sandal'),
+            : brand === 'sandale'
+              ? 'sandal'
+              : 'box'),
     c:
       body.c ||
+      brandRecord?.color ||
       (brand === 'essence'
         ? '#7A3E5C'
         : brand === 'hair'
@@ -666,7 +709,11 @@ export function buildNewProduct(
             : '#2F6B5E'),
     image:
       body.image ||
-      (brand === 'epices' ? '/images/products/p1.svg' : `/images/products/${prefix}1.png`),
+      (brand === 'epices'
+        ? '/images/products/p1.svg'
+        : brand === 'essence' || brand === 'hair' || brand === 'sandale'
+          ? `/images/products/${prefix}1.png`
+          : brandRecord?.cover || brandRecord?.logo || '/images/products/e1.png'),
     bg: body.bg,
     badge: body.badge || undefined,
     old: typeof body.old === 'number' && body.old > 0 ? body.old : undefined,
@@ -720,7 +767,7 @@ export function buildNewProduct(
       body.variants && body.variants.length > 0
         ? body.variants
         : [{ l: '100 g · Pot verre', p: Number(body.price ?? 5500) }];
-  } else {
+  } else if (brand === 'sandale') {
     product.price = Number(body.price ?? 39000);
     product.sizes = body.sizes && body.sizes.length > 0 ? body.sizes : [36, 37, 38, 39, 40, 41, 42];
     product.out = body.out ?? [];
@@ -732,6 +779,15 @@ export function buildNewProduct(
     if (body.limited) {
       product.limited = body.limited;
     }
+  } else {
+    if (body.variants && body.variants.length > 0) {
+      product.variants = body.variants;
+    } else {
+      product.price = Number(body.price ?? 25000);
+    }
+    if (body.colors) product.colors = body.colors;
+    if (body.material) product.material = body.material;
+    if (body.limited) product.limited = body.limited;
   }
 
   return product;

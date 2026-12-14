@@ -42,7 +42,8 @@ export async function POST(request: NextRequest) {
   const actor = extractActor(request);
   const created = mutateDb((db) => {
     const existingCount = db.products.filter((p) => p.brand === body.brand).length;
-    const product = buildNewProduct(body, existingCount);
+    const brandRecord = db.brands.find((b) => b.id === body.brand);
+    const product = buildNewProduct(body, existingCount, brandRecord);
     db.products.unshift(product);
 
     db.stockMovements.unshift({

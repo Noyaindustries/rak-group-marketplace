@@ -17,9 +17,11 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { BRANDS, BRAND_ORDER, MAIN_BRAND } from '@/data/seed';
+import { DEFAULT_STORE_SETTINGS, INITIAL_BRANDS } from '@/data/seed';
+import { resolveBrandIdentity } from '@/lib/branding';
+import { buildBrandMap, getActiveBrands, sortBrands } from '@/lib/brands';
 import { SIZE_TABLE, recommendShoeSize } from '@/lib/pricing';
-import type { CartItem, Product, PublicAuthUser } from '@/lib/types';
+import type { Brand, BrandIdentity, CartItem, Product, PublicAuthUser, StoreSettings } from '@/lib/types';
 import { PublicHeader } from './PublicHeader';
 import { PaymentSecurityBadges } from './PaymentSecurityBadges';
 import { QuickViewModal } from './QuickViewModal';
@@ -36,6 +38,13 @@ interface MarketplaceContextValue {
   cartOpen: boolean;
   authUser: PublicAuthUser | null;
   authLoaded: boolean;
+  branding: BrandIdentity;
+  storeSettings: StoreSettings;
+  brands: Brand[];
+  allBrands: Brand[];
+  brandMap: Record<string, Brand>;
+  syncStoreSettings: (next: StoreSettings) => void;
+  syncBrands: (next: Brand[]) => void;
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
   openCartDrawer: () => void;
@@ -66,11 +75,96 @@ export function MarketplaceProvider({
   children,
   products = [],
   announcementBar,
+  storeSettings,
+  brands: initialBrands,
 }: {
   children: React.ReactNode;
   products?: Product[];
   announcementBar?: string;
+  storeSettings?: StoreSettings;
+  brands?: Brand[];
 }) {
+  const [liveSettings, setLiveSettings] = useState<StoreSettings>(() => ({
+    ...DEFAULT_STORE_SETTINGS,
+    ...(storeSettings ?? {}),
+    ...(announcementBar !== undefined && !storeSettings ? { announcementBar } : {}),
+  }));
+  const [liveBrands, setLiveBrands] = useState<Brand[]>(() =>
+    sortBrands(initialBrands && initialBrands.length ? initialBrands : INITIAL_BRANDS)
+  );
+
+  useEffect(() => {
+    if (storeSettings) {
+      setLiveSettings({ ...DEFAULT_STORE_SETTINGS, ...storeSettings });
+    }
+  }, [storeSettings]);
+
+  useEffect(() => {
+    if (initialBrands && initialBrands.length) {
+      setLiveBrands(sortBrands(initialBrands));
+    }
+  }, [initialBrands]);
+
+  const syncStoreSettings = useCallback((next: StoreSettings) => {
+    setLiveSettings({ ...DEFAULT_STORE_SETTINGS, ...next });
+    try {
+      localStorage.setItem('rak_settings_updated', String(Date.now()));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const syncBrands = useCallback((next: Brand[]) => {
+    setLiveBrands(sortBrands(next));
+    try {
+      localStorage.setItem('rak_brands_updated', String(Date.now()));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    const refreshSettingsFromApi = async () => {
+      try {
+        const res = await fetch('/api/settings', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as { settings?: StoreSettings };
+        if (data.settings) {
+          setLiveSettings({ ...DEFAULT_STORE_SETTINGS, ...data.settings });
+        }
+      } catch {
+        // ignore network errors
+      }
+    };
+
+    const refreshBrandsFromApi = async () => {
+      try {
+        const res = await fetch('/api/brands', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as { brands?: Brand[] };
+        if (Array.isArray(data.brands) && data.brands.length) {
+          setLiveBrands(sortBrands(data.brands));
+        }
+      } catch {
+        // ignore network errors
+      }
+    };
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'rak_settings_updated') {
+        void refreshSettingsFromApi();
+      } else if (e.key === 'rak_brands_updated') {
+        void refreshBrandsFromApi();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const branding = useMemo(() => resolveBrandIdentity(liveSettings), [liveSettings]);
+  const activeBrands = useMemo(() => getActiveBrands(liveBrands), [liveBrands]);
+  const brandMap = useMemo(() => buildBrandMap(liveBrands), [liveBrands]);
+
   const [cart, setCart] = useState<CartItem[]>([]);
   const [savedForLater, setSavedForLater] = useState<CartItem[]>([]);
   const [favs, setFavs] = useState<string[]>(['e2', 's5']);
@@ -280,6 +374,13 @@ export function MarketplaceProvider({
       cartOpen,
       authUser,
       authLoaded,
+      branding,
+      storeSettings: liveSettings,
+      brands: activeBrands,
+      allBrands: liveBrands,
+      brandMap,
+      syncStoreSettings,
+      syncBrands,
       refreshAuth,
       logout,
       openCartDrawer,
@@ -304,6 +405,13 @@ export function MarketplaceProvider({
       cartOpen,
       authUser,
       authLoaded,
+      branding,
+      liveSettings,
+      activeBrands,
+      liveBrands,
+      brandMap,
+      syncStoreSettings,
+      syncBrands,
       refreshAuth,
       logout,
       openCartDrawer,
@@ -325,7 +433,9 @@ export function MarketplaceProvider({
 
   return (
     <MarketplaceContext.Provider value={contextValue}>
-      <SiteShell products={products} announcementBar={announcementBar}>{children}</SiteShell>
+      <SiteShell products={products} announcementBar={liveSettings.announcementBar}>
+        {children}
+      </SiteShell>
 
       {quickViewProduct && (
         <QuickViewModal
@@ -513,7 +623,7 @@ function SiteShell({
   announcementBar?: string;
 }) {
   const pathname = usePathname();
-  const { cart, openSizeGuide, openAdviceModal, notify } = useMarketplace();
+  const { cart, branding, brands, openSizeGuide, openAdviceModal, notify } = useMarketplace();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [conciergeOpen, setConciergeOpen] = useState(false);
   const [cookieChoice, setCookieChoice] = useState<'pending' | 'accepted' | 'essential'>('accepted');
@@ -585,7 +695,9 @@ function SiteShell({
       <div className="ux-concierge-wrap">
         {conciergeOpen && (
           <div className="ux-concierge-pop" role="menu">
-            <span className="eyebrow">Concierge Rak&apos;ne</span>
+            <span className="eyebrow">
+              {branding.showName && branding.name ? `Concierge ${branding.name}` : 'Conciergerie'}
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -623,38 +735,57 @@ function SiteShell({
         <div className="container">
           <div className="foot-grid">
             <div>
-              <Link href="/" className="foot-main-brand" aria-label={MAIN_BRAND.fullName}>
-                <span className="foot-main-logo-wrap">
-                  <img src={MAIN_BRAND.logo} alt={MAIN_BRAND.fullName} />
-                </span>
-                <div>
-                  <b>{MAIN_BRAND.name}</b>
-                  <span>{MAIN_BRAND.subtitle}</span>
-                </div>
-              </Link>
+              {(branding.showLogo || branding.showName) && (
+                <Link
+                  href="/"
+                  className="foot-main-brand"
+                  aria-label={branding.fullName || 'Accueil'}
+                >
+                  {branding.showLogo && (
+                    <span className="foot-main-logo-wrap">
+                      <img src={branding.logo} alt={branding.fullName || 'Logo'} />
+                    </span>
+                  )}
+                  {branding.showName && (
+                    <div>
+                      {branding.name && <b>{branding.name}</b>}
+                      {branding.subtitle && <span>{branding.subtitle}</span>}
+                    </div>
+                  )}
+                </Link>
+              )}
               <p>
-                Une seule maison, quatre univers : se parfumer, se coiffer, se chausser et savourer
-                des épices 100 % bio. Des produits choisis avec soin et un service attentif.
+                Une seule maison, {brands.length} univers :{' '}
+                {brands.map((b) => b.verb.toLowerCase()).join(', ')}. Des produits choisis avec
+                soin et un service attentif.
               </p>
-              <div className="foot-brand-logos" aria-label="Nos 4 marques">
-                {BRAND_ORDER.map((b) => (
+              <div className="foot-brand-logos" aria-label={`Nos ${brands.length} marques`}>
+                {brands.map((brand) => (
                   <Link
-                    key={b}
-                    href={`/marques/${b}`}
-                    className={`foot-brand-logo is-${b}`}
-                    title={BRANDS[b].name}
+                    key={brand.id}
+                    href={`/marques/${brand.id}`}
+                    className={`foot-brand-logo is-${brand.id}`}
+                    title={brand.name}
+                    style={!brand.logo ? { background: brand.color, color: '#fff' } : undefined}
                   >
-                    <img src={BRANDS[b].logo} alt={BRANDS[b].name} />
+                    {brand.logo ? (
+                      <img src={brand.logo} alt={brand.name} />
+                    ) : (
+                      <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.06em' }}>
+                        {brand.shortName.slice(0, 2).toUpperCase()}
+                      </span>
+                    )}
                   </Link>
                 ))}
               </div>
             </div>
             <div>
               <h5>Nos marques</h5>
-              <Link href="/marques/essence">Rak&apos;Essence</Link>
-              <Link href="/marques/hair">Rak&apos;hair</Link>
-              <Link href="/marques/sandale">Mô Sandales</Link>
-              <Link href="/marques/epices">Vos Épices 100% BIO</Link>
+              {brands.map((brand) => (
+                <Link key={brand.id} href={`/marques/${brand.id}`}>
+                  {brand.name}
+                </Link>
+              ))}
               <Link href="/categories">Toutes les catégories</Link>
               <Link href="/look">Composer mon look</Link>
               <Link href="/offres">Offres &amp; ventes privées</Link>
@@ -674,7 +805,6 @@ function SiteShell({
               <button onClick={() => openAdviceModal()} style={{ display: 'block', padding: '4px 0', opacity: 0.75, fontSize: 14 }}>
                 Conseil capillaire
               </button>
-              <Link href="/admin">Administration (Back-office)</Link>
             </div>
             <div>
               <h5>Newsletter</h5>
@@ -704,7 +834,7 @@ function SiteShell({
           </div>
           <div className="foot-bottom">
             <span className="foot-legal-links">
-              © 2026 Rak&apos;ne — Belle Allure ·{' '}
+              © 2026 {branding.fullName ? `${branding.fullName} · ` : ''}
               <Link href="/mentions-legales">Mentions légales</Link> ·{' '}
               <Link href="/cgv">CGV</Link> ·{' '}
               <Link href="/confidentialite">Confidentialité</Link>
@@ -719,7 +849,7 @@ function SiteShell({
           <div>
             <b>Vos préférences de confidentialité</b>
             <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
-              Rak&apos;ne — Belle Allure utilise des cookies essentiels pour votre panier unique et, avec votre
+              {branding.fullName || 'Notre boutique'} utilise des cookies essentiels pour votre panier unique et, avec votre
               accord, pour personnaliser vos recommandations.
             </p>
           </div>

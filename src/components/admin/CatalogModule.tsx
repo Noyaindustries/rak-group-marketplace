@@ -17,10 +17,11 @@ import {
   X,
 } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { BRANDS } from '@/data/seed';
 import { downloadCsv, parseCatalogCsv, toCsv } from '@/lib/admin-helpers';
+import { getBrandOrFallback, sortBrands } from '@/lib/brands';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
-import type { BrandId, Category, Product, ProductShape, ProductVariant } from '@/lib/types';
+import type { Brand, BrandId, Category, Product, ProductShape, ProductVariant } from '@/lib/types';
 import type { UploadedImageAsset, UploadTarget } from '@/lib/storage';
 import type { AdminContextProps } from './AdminShell';
 
@@ -50,7 +51,7 @@ const STUDIO_IMAGES = [
   '/images/products/p4.svg',
 ];
 
-const SHAPES_BY_BRAND: Record<BrandId, ProductShape[]> = {
+const SHAPES_BY_BRAND: Record<string, ProductShape[]> = {
   essence: ['bottle', 'mist', 'oil', 'box', 'minis'],
   hair: ['wig', 'bob', 'weave', 'closure', 'serum', 'box'],
   sandale: ['sandal', 'mule', 'heel', 'sneaker'],
@@ -137,7 +138,7 @@ function createDraftFromProduct(p: Product): ProductDraft {
     preorder: Boolean(p.preorder),
     preorderDate: p.preorderDate ?? '',
     active: p.active ?? true,
-    seoTitle: p.seo?.title ?? `${p.name} · ${BRANDS[p.brand].name}`,
+    seoTitle: p.seo?.title ?? `${p.name} · ${getBrandOrFallback(p.brand).name}`,
     seoDescription: p.seo?.description ?? p.desc.slice(0, 155),
     seoSlug: p.seo?.slug ?? p.id,
     family: p.family ?? 'Orientale',
@@ -177,14 +178,15 @@ function createDraftFromProduct(p: Product): ProductDraft {
   };
 }
 
-function createEmptyDraft(brand: BrandId): ProductDraft {
+function createEmptyDraft(brand: BrandId, brandsList?: Brand[]): ProductDraft {
+  const brandMeta = getBrandOrFallback(brand, brandsList);
   return {
     brand,
-    cat: BRANDS[brand].cats[0],
+    cat: brandMeta.cats[0] || 'Nouveautés',
     name: '',
     sub: '',
-    shape: SHAPES_BY_BRAND[brand][0],
-    c: BRANDS[brand].color,
+    shape: (SHAPES_BY_BRAND[brand] ?? ['box'])[0],
+    c: brandMeta.color,
     image:
       brand === 'essence'
         ? '/images/products/e1.png'
@@ -192,7 +194,9 @@ function createEmptyDraft(brand: BrandId): ProductDraft {
           ? '/images/products/h1.png'
           : brand === 'epices'
             ? '/images/products/p1.svg'
-            : '/images/products/s1.png',
+            : brand === 'sandale'
+              ? '/images/products/s1.png'
+              : brandMeta.cover || '/images/products/e1.png',
     badge: 'Nouveau',
     old: '',
     stock: 25,
@@ -322,13 +326,16 @@ export function CatalogModule({
     }
   }
 
+  const sortedBrands = useMemo(() => sortBrands(db.brands), [db.brands]);
+
   function brandCategoriesFor(brand: BrandId, currentCat?: string): string[] {
     const dynamic = db.categories
       .filter((c) => c.brand === brand && c.active)
       .sort((a, b) => a.order - b.order)
       .map((c) => c.name);
-    const merged = Array.from(new Set([...dynamic, ...BRANDS[brand].cats, ...(currentCat ? [currentCat] : [])]));
-    return merged;
+    const baseCats = getBrandOrFallback(brand, sortedBrands).cats;
+    const merged = Array.from(new Set([...dynamic, ...baseCats, ...(currentCat ? [currentCat] : [])]));
+    return merged.length ? merged : ['Nouveautés'];
   }
 
   const visibleCategories = useMemo(() => {
@@ -397,7 +404,10 @@ export function CatalogModule({
     });
   }, [db.products, db.storeSettings.defaultLowStockThreshold, brandScope, effectiveBrand, catFilter, stockFilter, search]);
 
-  const csvPreview = useMemo(() => (csvText.trim() ? parseCatalogCsv(csvText) : null), [csvText]);
+  const csvPreview = useMemo(
+    () => (csvText.trim() ? parseCatalogCsv(csvText, sortedBrands) : null),
+    [csvText, sortedBrands]
+  );
 
   function exportCatalogCsv() {
     const headers = ['id', 'marque', 'categorie', 'nom', 'sous_titre', 'prix_des', 'stock', 'badge', 'sku'];
@@ -492,7 +502,7 @@ export function CatalogModule({
       payload.intensity = draft.intensity;
       payload.usage = draft.usage;
       payload.variants = draft.variants.filter((v) => v.l.trim() && v.p > 0);
-    } else {
+    } else if (draft.brand === 'sandale') {
       payload.price = Number(draft.price);
       payload.sizes = draft.sizes;
       payload.out = draft.out;
@@ -508,6 +518,15 @@ export function CatalogModule({
             no: draft.limitedNo || '001',
           }
         : undefined;
+    } else {
+      const validVars = draft.variants.filter((v) => v.l.trim() && v.p > 0);
+      if (validVars.length > 1) {
+        payload.variants = validVars;
+      } else {
+        payload.price = Number(draft.price || validVars[0]?.p || 25000);
+      }
+      if (draft.material) payload.material = draft.material;
+      if (draft.colors) payload.colors = draft.colors;
     }
 
     const res = draft.id
@@ -638,14 +657,14 @@ export function CatalogModule({
                   >
                     Toutes ({db.categories.length})
                   </button>
-                  {BRAND_ORDER.map((b) => (
+                  {sortedBrands.map((brand) => (
                     <button
-                      key={b}
+                      key={brand.id}
                       type="button"
-                      className={`bo-chip ${effectiveBrand === b ? 'active' : ''}`}
-                      onClick={() => setLocalBrand(b)}
+                      className={`bo-chip ${effectiveBrand === brand.id ? 'active' : ''}`}
+                      onClick={() => setLocalBrand(brand.id)}
                     >
-                      {BRANDS[b].name}
+                      {brand.name}
                     </button>
                   ))}
                 </>
@@ -682,7 +701,7 @@ export function CatalogModule({
 
           <div className="bo-cat-grid">
             {visibleCategories.map((cat) => {
-              const b = BRANDS[cat.brand];
+              const b = getBrandOrFallback(cat.brand, sortedBrands);
               const count = db.products.filter(
                 (p) => p.brand === cat.brand && p.cat === cat.name
               ).length;
@@ -748,17 +767,17 @@ export function CatalogModule({
               >
                 Toutes ({db.products.length})
               </button>
-              {BRAND_ORDER.map((b) => (
+              {sortedBrands.map((brand) => (
                 <button
-                  key={b}
+                  key={brand.id}
                   type="button"
-                  className={`bo-chip ${effectiveBrand === b ? 'active' : ''}`}
+                  className={`bo-chip ${effectiveBrand === brand.id ? 'active' : ''}`}
                   onClick={() => {
-                    setLocalBrand(b);
+                    setLocalBrand(brand.id);
                     setCatFilter('all');
                   }}
                 >
-                  {BRANDS[b].name}
+                  {brand.name}
                 </button>
               ))}
             </>
@@ -793,7 +812,12 @@ export function CatalogModule({
             type="button"
             className="bo-btn bo-btn-primary bo-btn-sm"
             onClick={() =>
-              setDraft(createEmptyDraft(effectiveBrand === 'all' ? 'essence' : effectiveBrand))
+              setDraft(
+                createEmptyDraft(
+                  effectiveBrand === 'all' ? sortedBrands[0]?.id ?? 'essence' : effectiveBrand,
+                  sortedBrands
+                )
+              )
             }
           >
             <Plus size={14} /> Nouveau produit
@@ -887,9 +911,12 @@ export function CatalogModule({
                   <td>
                     <span
                       className="bo-pill"
-                      style={{ background: BRANDS[p.brand].soft, color: BRANDS[p.brand].color }}
+                      style={{
+                        background: getBrandOrFallback(p.brand, sortedBrands).soft,
+                        color: getBrandOrFallback(p.brand, sortedBrands).color,
+                      }}
                     >
-                      {BRANDS[p.brand].name}
+                      {getBrandOrFallback(p.brand, sortedBrands).name}
                     </span>
                   </td>
                   <td style={{ fontSize: 12.5 }}>
@@ -953,7 +980,9 @@ export function CatalogModule({
           <form className="bo-drawer" onClick={(e) => e.stopPropagation()} onSubmit={saveDraft}>
             <div className="bo-drawer-head">
               <div>
-                <div className="eyebrow">Fiche produit {BRANDS[draft.brand].name}</div>
+                <div className="eyebrow">
+                  Fiche produit {getBrandOrFallback(draft.brand, sortedBrands).name}
+                </div>
                 <h2 style={{ fontSize: 26 }}>
                   {draft.id ? `Modifier : ${draft.name}` : 'Nouvelle création catalogue'}
                 </h2>
@@ -981,12 +1010,13 @@ export function CatalogModule({
                       disabled={isBrandLocked || Boolean(draft.id)}
                       onChange={(e) => {
                         const b = e.target.value as BrandId;
+                        const bMeta = getBrandOrFallback(b, sortedBrands);
                         setDraft({
                           ...draft,
                           brand: b,
-                          cat: BRANDS[b].cats[0],
-                          shape: SHAPES_BY_BRAND[b][0],
-                          c: BRANDS[b].color,
+                          cat: bMeta.cats[0] || 'Nouveautés',
+                          shape: (SHAPES_BY_BRAND[b] ?? ['box'])[0],
+                          c: bMeta.color,
                           image:
                             b === 'essence'
                               ? '/images/products/e1.png'
@@ -994,7 +1024,9 @@ export function CatalogModule({
                                 ? '/images/products/h1.png'
                                 : b === 'epices'
                                   ? '/images/products/p1.svg'
-                                  : '/images/products/s1.png',
+                                  : b === 'sandale'
+                                    ? '/images/products/s1.png'
+                                    : bMeta.cover || '/images/products/e1.png',
                           variants:
                             b === 'epices'
                               ? [
@@ -1005,9 +1037,9 @@ export function CatalogModule({
                         });
                       }}
                     >
-                      {BRAND_ORDER.map((b) => (
-                        <option key={b} value={b}>
-                          {BRANDS[b].name}
+                      {sortedBrands.map((brand) => (
+                        <option key={brand.id} value={brand.id}>
+                          {brand.name}
                         </option>
                       ))}
                     </select>
@@ -1586,6 +1618,60 @@ export function CatalogModule({
                 </div>
               )}
 
+              {/* Custom Brand Pricing & Specs */}
+              {draft.brand !== 'essence' &&
+                draft.brand !== 'hair' &&
+                draft.brand !== 'sandale' &&
+                draft.brand !== 'epices' && (
+                  <div
+                    className="bo-card"
+                    style={{
+                      padding: 16,
+                      borderLeft: `4px solid ${getBrandOrFallback(draft.brand, sortedBrands).color}`,
+                    }}
+                  >
+                    <div
+                      className="eyebrow"
+                      style={{
+                        color: getBrandOrFallback(draft.brand, sortedBrands).color,
+                        marginBottom: 10,
+                      }}
+                    >
+                      Tarification &amp; détails · {getBrandOrFallback(draft.brand, sortedBrands).name}
+                    </div>
+                    <div className="bo-form-grid">
+                      <div className="bo-field">
+                        <label>Prix de vente (FCFA)</label>
+                        <input
+                          type="number"
+                          min={500}
+                          step={500}
+                          value={draft.price}
+                          onChange={(e) =>
+                            setDraft({ ...draft, price: Number(e.target.value) })
+                          }
+                        />
+                      </div>
+                      <div className="bo-field">
+                        <label>Matière / Composition</label>
+                        <input
+                          value={draft.material}
+                          onChange={(e) => setDraft({ ...draft, material: e.target.value })}
+                          placeholder="ex. Bio, Coton, Cuir, Or…"
+                        />
+                      </div>
+                      <div className="bo-field full">
+                        <label>Teintes / Variantes affichées</label>
+                        <input
+                          value={draft.colors}
+                          onChange={(e) => setDraft({ ...draft, colors: e.target.value })}
+                          placeholder="ex. Naturel, Doré, Noir"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
               {/* SEO & Preorder */}
               <div className="bo-card" style={{ padding: 16 }}>
                 <div className="eyebrow" style={{ marginBottom: 10 }}>
@@ -1763,9 +1849,9 @@ export function CatalogModule({
                         setCatDraft({ ...catDraft, brand: e.target.value as BrandId })
                       }
                     >
-                      {BRAND_ORDER.map((b) => (
-                        <option key={b} value={b}>
-                          {BRANDS[b].name}
+                      {sortedBrands.map((brand) => (
+                        <option key={brand.id} value={brand.id}>
+                          {brand.name}
                         </option>
                       ))}
                     </select>

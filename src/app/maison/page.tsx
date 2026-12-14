@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Clock, Crown, MapPin, ShieldCheck, Sparkles, Store } from 'lucide-react';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { resolveBrandIdentity } from '@/lib/branding';
+import { getActiveBrands } from '@/lib/brands';
 import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,8 @@ const BOUTIQUES = [
 
 export default function MaisonPage() {
   const db = readDb();
+  const branding = resolveBrandIdentity(db.storeSettings);
+  const activeBrands = getActiveBrands(db.brands);
   const lookPct = Math.round(db.storeSettings.lookDiscountRate * 100);
 
   return (
@@ -39,9 +42,14 @@ export default function MaisonPage() {
         <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <Crown size={12} color="#B08D57" /> Une seule maison, quatre univers
         </div>
-        <h1>La Maison Rak&apos;ne — Belle Allure</h1>
+        <h1>
+          {branding.showName && branding.fullName
+            ? `La Maison ${branding.fullName}`
+            : 'La Maison'}
+        </h1>
         <p className="muted" style={{ marginTop: 10, maxWidth: 660 }}>
-          Née pour simplifier et sublimer le quotidien comme les grandes cérémonies, Rak&apos;ne réunit
+          Née pour simplifier et sublimer le quotidien comme les grandes cérémonies,{' '}
+          {branding.showName && branding.name ? branding.name : 'notre maison'} réunit
           quatre maisons complémentaires — se parfumer, se coiffer, se chausser et cuisiner 100 % bio —
           dans une expérience unifiée : un compte unique, un seul panier et un seul paiement.
         </p>
@@ -90,19 +98,19 @@ export default function MaisonPage() {
         </div>
       </section>
 
-      {/* Four Houses */}
+      {/* Houses */}
       <section style={{ marginTop: 54 }}>
         <div className="section-head" style={{ marginBottom: 22 }}>
           <div>
-            <div className="eyebrow">Nos quatre signatures</div>
+            <div className="eyebrow">Nos {activeBrands.length} signatures</div>
             <h2>
-              Quatre savoir-faire, <em>une maison</em>
+              {activeBrands.length} savoir-faire, <em>une maison</em>
             </h2>
           </div>
         </div>
         <div className="universe-cards">
-          {BRAND_ORDER.map((b) => {
-            const brand = BRANDS[b];
+          {activeBrands.map((brand) => {
+            const b = brand.id;
             return (
               <Link
                 key={b}
@@ -110,12 +118,19 @@ export default function MaisonPage() {
                 className="ucard"
                 style={{ background: brand.dark }}
               >
-                <img src={brand.cover} alt={brand.name} className="ucard-img" />
+                <img src={brand.cover || '/images/brands/essence.png'} alt={brand.name} className="ucard-img" />
                 <div className="ucard-scrim" />
                 <div className="ucard-top-row">
                   <span className="zone">{brand.verb}</span>
-                  <span className={`ucard-brand-logo is-${b}`}>
-                    <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                  <span
+                    className={`ucard-brand-logo is-${b}`}
+                    style={!brand.logo ? { background: brand.color, color: '#fff' } : undefined}
+                  >
+                    {brand.logo ? (
+                      <img src={brand.logo} alt={`Logo ${brand.name}`} />
+                    ) : (
+                      <b style={{ fontSize: 13 }}>{brand.shortName.slice(0, 2).toUpperCase()}</b>
+                    )}
                   </span>
                 </div>
                 <h3>{brand.name}</h3>

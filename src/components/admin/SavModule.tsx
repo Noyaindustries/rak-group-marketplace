@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Headphones, MessageSquare, ShieldAlert, Tag, X } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { formatFcfa } from '@/lib/pricing';
 import type { AdviceStatus, SavTicketStatus } from '@/lib/types';
 import type { AdminContextProps } from './AdminShell';
@@ -188,7 +188,7 @@ export function SavModule({
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <b>{a.id}</b>
-                    <span className="bo-pill" style={{ background: BRANDS.hair.soft, color: BRANDS.hair.color }}>
+                    <span className="bo-pill" style={{ background: getBrandOrFallback('hair', db.brands).soft, color: getBrandOrFallback('hair', db.brands).color }}>
                       {a.channel}
                     </span>
                     <span className="bo-pill warn">SLA 24 h ouvrées</span>
@@ -320,7 +320,7 @@ export function SavModule({
                   <ShieldAlert size={15} />
                   <span>
                     {selectedTicket.brand
-                      ? BRANDS[selectedTicket.brand].returns
+                      ? getBrandOrFallback(selectedTicket.brand, db.brands).returns
                       : 'Vérifier les conditions d’hygiène (14 j scellé pour parfum/perruque, 30 j échange gratuit Mo Sandale).'}
                   </span>
                 </div>

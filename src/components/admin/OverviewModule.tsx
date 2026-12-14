@@ -12,8 +12,8 @@ import {
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
 import { computeAnalytics, downloadCsv, toCsv } from '@/lib/admin-helpers';
+import { getBrandOrFallback, sortBrands } from '@/lib/brands';
 import { formatFcfa } from '@/lib/pricing';
 import type { AdminContextProps } from './AdminShell';
 import {
@@ -28,7 +28,9 @@ import {
 
 export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminContextProps) {
   const analytics = useMemo(() => computeAnalytics(db, brandScope), [db, brandScope]);
-  const visibleBrands = brandScope === 'all' ? BRAND_ORDER : [brandScope];
+  const sortedBrands = useMemo(() => sortBrands(db.brands), [db.brands]);
+  const visibleBrands =
+    brandScope === 'all' ? sortedBrands.map((b) => b.id) : [brandScope];
 
   const revSpark = analytics.monthlySeries.map((m) => m.total);
   const aovSpark = analytics.monthlySeries.map((m) => m.aov);
@@ -39,22 +41,23 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
   const activeStaffCount = db.staffUsers.filter((u) => u.active).length;
   const non2FaCount = db.staffUsers.filter((u) => u.active && !u.twoFactorEnabled).length;
   const stockBrandTotal = visibleBrands.reduce(
-    (sum, b) => sum + analytics.stockValueByBrand[b],
+    (sum, b) => sum + (analytics.stockValueByBrand[b] ?? 0),
     0
   );
 
   function exportAccountingCsv() {
     const headers = ['Marque', 'CA Brut (FCFA)', 'Remises proratisées (FCFA)', 'CA Net ventilé (FCFA)', 'Part (%)'];
     const rows = visibleBrands.map((b) => {
+      const net = analytics.brandNet[b] ?? 0;
       const pct =
         analytics.totalBrandNet > 0
-          ? Math.round((analytics.brandNet[b] / analytics.totalBrandNet) * 100)
+          ? Math.round((net / analytics.totalBrandNet) * 100)
           : 0;
       return [
-        BRANDS[b].name,
-        analytics.brandGross[b],
-        analytics.brandDiscount[b],
-        analytics.brandNet[b],
+        getBrandOrFallback(b, sortedBrands).name,
+        analytics.brandGross[b] ?? 0,
+        analytics.brandDiscount[b] ?? 0,
+        net,
         `${pct} %`,
       ];
     });
@@ -194,15 +197,17 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
           <b>{formatFcfa(analytics.stockValue)}</b>
           <div className="bo-kpi-brand-bar" aria-hidden="true">
             {visibleBrands.map((b) => {
+              const bInfo = getBrandOrFallback(b, sortedBrands);
+              const val = analytics.stockValueByBrand[b] ?? 0;
               const w =
                 stockBrandTotal > 0
-                  ? (analytics.stockValueByBrand[b] / stockBrandTotal) * 100
-                  : 100 / visibleBrands.length;
+                  ? (val / stockBrandTotal) * 100
+                  : 100 / Math.max(1, visibleBrands.length);
               return (
                 <span
                   key={b}
-                  style={{ width: `${w}%`, background: BRANDS[b].color }}
-                  title={`${BRANDS[b].name} : ${formatFcfa(analytics.stockValueByBrand[b])}`}
+                  style={{ width: `${w}%`, background: bInfo.color }}
+                  title={`${bInfo.name} : ${formatFcfa(val)}`}
                 />
               );
             })}
@@ -222,6 +227,7 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
           brandScope={brandScope}
           growthPct={analytics.revenueGrowthPct}
           onExportCsv={exportAccountingCsv}
+          brands={sortedBrands}
         />
 
         <BrandRevenueDonutChart
@@ -231,6 +237,7 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
           totalBrandNet={analytics.totalBrandNet}
           brandScope={brandScope}
           onExportCsv={exportAccountingCsv}
+          brands={sortedBrands}
         />
       </div>
 
@@ -348,7 +355,7 @@ export function OverviewModule({ db, brandScope, navigateTo, notify }: AdminCont
 
       {/* 5. Top Products Ranked Bars + Payment Mix & CRM Segments */}
       <div className="bo-grid-2">
-        <TopProductsChart topProducts={analytics.topProducts} />
+        <TopProductsChart topProducts={analytics.topProducts} brands={sortedBrands} />
 
         <PaymentAndSegmentAnalytics
           paymentMix={analytics.paymentMix}

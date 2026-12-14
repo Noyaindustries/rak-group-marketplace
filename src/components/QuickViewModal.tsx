@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Ruler, ShoppingBag, X } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { formatFcfa, unitPrice, variantLabel } from '@/lib/pricing';
 import type { Product, VariantSelection } from '@/lib/types';
 import { useMarketplace } from './MarketplaceContext';
@@ -17,8 +17,8 @@ export function QuickViewModal({
   product: Product;
   onClose: () => void;
 }) {
-  const { addToCart, openCartDrawer, openSizeGuide, notify } = useMarketplace();
-  const brand = BRANDS[product.brand];
+  const { addToCart, openCartDrawer, openSizeGuide, notify, brandMap } = useMarketplace();
+  const brand = getBrandOrFallback(product.brand, brandMap);
   const bg = product.bg ?? brand.bg;
 
   const [sel, setSel] = useState<VariantSelection>({

@@ -55,6 +55,21 @@ describe('Rak Group Image Storage (Local & Blob helpers)', () => {
 
       const deleted = await deleteUploadedAsset(asset.url);
       expect(deleted).toBe(true);
+
+      const logoAsset = await uploadImageAsset({
+        buffer: tinyPng,
+        filename: 'mon logo.png',
+        contentType: 'image/png',
+        folder: 'branding',
+        target: 'local',
+      });
+      expect(logoAsset.folder).toBe('branding');
+      expect(logoAsset.url.startsWith('/api/uploads/branding/')).toBe(true);
+
+      const brandingList = await listUploadedAssets('branding');
+      expect(brandingList.some((a) => a.url === logoAsset.url)).toBe(true);
+
+      expect(await deleteUploadedAsset(logoAsset.url)).toBe(true);
     } finally {
       if (prevEnv === undefined) delete process.env.RAK_UPLOADS_DIR;
       else process.env.RAK_UPLOADS_DIR = prevEnv;

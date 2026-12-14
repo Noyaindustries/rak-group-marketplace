@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Eye, Heart, ShoppingBag } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import {
   defaultSelection,
   formatFcfa,
@@ -17,8 +17,8 @@ import { ProductArt } from './ProductArt';
 import { RatingStars } from './RatingStars';
 
 export function ProductCard({ product }: { product: Product }) {
-  const { favs, toggleFav, addToCart, openQuickView } = useMarketplace();
-  const brand = BRANDS[product.brand];
+  const { favs, toggleFav, addToCart, openQuickView, brandMap } = useMarketplace();
+  const brand = getBrandOrFallback(product.brand, brandMap);
   const bg = product.bg ?? brand.bg;
   const isFav = favs.includes(product.id);
 

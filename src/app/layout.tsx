@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
 import { MarketplaceProvider } from '@/components/MarketplaceContext';
+import { resolveBrandIdentity } from '@/lib/branding';
+import { getActiveBrands } from '@/lib/brands';
 import { readDb } from '@/lib/store';
 import './globals.css';
 
@@ -22,43 +24,45 @@ export const viewport: Viewport = {
   themeColor: '#FAF6F1',
 };
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: {
-    default: "Rak'ne — Belle Allure | Parfumerie, Coiffure, Sandales & Épices 100% BIO",
-    template: "%s | Rak'ne — Belle Allure",
-  },
-  description:
-    "Rak'ne — Belle Allure réunit Rak'Essence, Rak'hair, Mô Sandales et Vos Épices 100% BIO : un compte unique, un seul panier et un seul paiement.",
-  keywords: [
-    "Rak'ne",
-    'Belle Allure',
-    'Rak Group',
-    "Rak'Essence",
-    "Rak'hair",
-    'Mô Sandales',
-    'Vos Épices 100% BIO',
-    'parfum',
-    'perruques Remy',
-    'sandales cuir',
-    'épices bio',
-    'marketplace FCFA',
-  ],
-  openGraph: {
-    title: "Rak'ne — Belle Allure | Quatre univers d'exception",
-    description:
-      "Rak'Essence, Rak'hair, Mô Sandales et Vos Épices 100% BIO réunis dans un seul panier (−10 % dès 3 marques).",
-    type: 'website',
-    locale: 'fr_FR',
-    siteName: "Rak'ne — Belle Allure",
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: "Rak'ne — Belle Allure",
-    description:
-      "Un compte unique, un seul panier, un seul paiement pour Rak'Essence, Rak'hair, Mô Sandales et Vos Épices 100% BIO.",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const db = readDb();
+  const branding = resolveBrandIdentity(db.storeSettings);
+  const activeBrands = getActiveBrands(db.brands);
+  const brandNames = activeBrands.map((b) => b.name).join(', ');
+  const titleBase = branding.fullName || branding.name || 'Boutique Officielle';
+  const descPrefix = branding.fullName || branding.name || 'Notre maison';
+
+  return {
+    metadataBase: new URL(siteUrl),
+    title: {
+      default: `${titleBase} | Boutique Multi-Marques`,
+      template: `%s | ${titleBase}`,
+    },
+    description: `${descPrefix} réunit ${brandNames} : un compte unique, un seul panier et un seul paiement.`,
+    keywords: [
+      ...(branding.name ? [branding.name] : []),
+      ...(branding.subtitle ? [branding.subtitle] : []),
+      ...activeBrands.map((b) => b.name),
+      'parfum',
+      'perruques Remy',
+      'sandales cuir',
+      'épices bio',
+      'marketplace FCFA',
+    ],
+    openGraph: {
+      title: `${titleBase} | Nos univers d'exception`,
+      description: `${brandNames} réunis dans un seul panier (−10 % dès 3 marques).`,
+      type: 'website',
+      locale: 'fr_FR',
+      siteName: titleBase,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: titleBase,
+      description: `Un compte unique, un seul panier, un seul paiement pour ${brandNames}.`,
+    },
+  };
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const db = readDb();
@@ -68,6 +72,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <MarketplaceProvider
           products={db.products}
           announcementBar={db.storeSettings.announcementBar}
+          storeSettings={db.storeSettings}
+          brands={db.brands}
         >
           {children}
         </MarketplaceProvider>

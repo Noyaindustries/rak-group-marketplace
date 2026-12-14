@@ -10,13 +10,16 @@ import type { BrandId, CartItem, Order, OrderItemSnapshot, PaymentId, ShippingId
 
 export async function GET() {
   const db = readDb();
-  const brandTotals: Record<BrandId, number> = { essence: 0, hair: 0, sandale: 0, epices: 0 };
+  const brandTotals: Record<string, number> = {};
+  for (const b of db.brands) {
+    brandTotals[b.id] = 0;
+  }
   let multiBrandOrders = 0;
 
   for (const order of db.orders) {
     if (order.breakdown.length >= 2) multiBrandOrders += 1;
     for (const line of order.breakdown) {
-      brandTotals[line.brand] = Math.round((brandTotals[line.brand] + line.net) * 100) / 100;
+      brandTotals[line.brand] = Math.round(((brandTotals[line.brand] ?? 0) + line.net) * 100) / 100;
     }
   }
 
@@ -36,6 +39,7 @@ export async function POST(request: NextRequest) {
     items?: CartItem[];
     shipId?: ShippingId;
     payId?: PaymentId;
+    payLabel?: string;
     promoCode?: string | null;
     customerName?: string;
     email?: string;
@@ -111,7 +115,12 @@ export async function POST(request: NextRequest) {
 
     const breakdown = computeBrandBreakdown(snapshots, totals.look + totals.promo);
     const shipLabel = SHIPPING_OPTIONS.find((s) => s.id === shipId)?.t ?? 'Livraison à domicile';
-    const payLabel = PAYMENT_OPTIONS.find((p) => p.id === payId)?.t ?? 'Carte bancaire';
+    const customPayMethod = (db.storeSettings.paymentMethods ?? []).find((m) => m.id === payId);
+    const payLabel =
+      body.payLabel?.trim() ||
+      PAYMENT_OPTIONS.find((p) => p.id === payId)?.t ||
+      customPayMethod?.name ||
+      'Carte bancaire';
     const customerName = body.customerName?.trim() || 'Mireille Kouassi';
     const email = body.email?.trim() || 'mireille.k@email.com';
 
