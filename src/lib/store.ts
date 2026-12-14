@@ -105,14 +105,34 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
       : DEFAULT_PAYMENT_METHODS.map((m) => ({ ...m })),
   };
 
+  const baseAuthUsers =
+    Array.isArray(rawDb.authUsers) && rawDb.authUsers.length
+      ? rawDb.authUsers
+      : seed.authUsers;
+  const mergedAuthUsers = baseAuthUsers.some(
+    (u) => u.email.toLowerCase() === 'admin@rakne.com'
+  )
+    ? baseAuthUsers
+    : [
+        ...baseAuthUsers,
+        ...seed.authUsers.filter((u) => u.email.toLowerCase() === 'admin@rakne.com'),
+      ];
+
+  let mergedStaff = baseStaff.some((s) => s.role === 'manager_epices')
+    ? baseStaff
+    : [...baseStaff, ...seed.staffUsers.filter((s) => s.role === 'manager_epices')];
+  if (!mergedStaff.some((s) => s.email.toLowerCase() === 'admin@rakne.com')) {
+    mergedStaff = [
+      ...mergedStaff,
+      ...seed.staffUsers.filter((s) => s.email.toLowerCase() === 'admin@rakne.com'),
+    ];
+  }
+
   return {
     brands: hydratedBrands,
     products: mergeMissingBrand(baseProducts, seed.products, 'epices'),
     categories: mergeMissingBrand(baseCategories, seed.categories, 'epices'),
-    authUsers:
-      Array.isArray(rawDb.authUsers) && rawDb.authUsers.length
-        ? rawDb.authUsers
-        : seed.authUsers,
+    authUsers: mergedAuthUsers,
     orders: Array.isArray(rawDb.orders) ? rawDb.orders : seed.orders,
     savTickets: Array.isArray(rawDb.savTickets) ? rawDb.savTickets : seed.savTickets,
     adviceRequests: Array.isArray(rawDb.adviceRequests) ? rawDb.adviceRequests : seed.adviceRequests,
@@ -129,9 +149,7 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
     blogPosts: mergeMissingBrand(baseBlogPosts, seed.blogPosts, 'epices'),
     brandBanners: mergeMissingBrand(baseBanners, seed.brandBanners, 'epices'),
     reviews: mergeMissingBrand(baseReviews, seed.reviews, 'epices'),
-    staffUsers: baseStaff.some((s) => s.role === 'manager_epices')
-      ? baseStaff
-      : [...baseStaff, ...seed.staffUsers.filter((s) => s.role === 'manager_epices')],
+    staffUsers: mergedStaff,
     auditLogs: Array.isArray(rawDb.auditLogs) ? rawDb.auditLogs : seed.auditLogs,
   };
 }

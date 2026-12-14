@@ -21,7 +21,8 @@ export function TeamSecurityModule({
   const [newUser, setNewUser] = useState({
     name: '',
     email: '',
-    role: 'manager_essence' as AdminRole,
+    password: '',
+    role: 'super_admin' as AdminRole,
     twoFactorEnabled: true,
   });
 
@@ -34,8 +35,15 @@ export function TeamSecurityModule({
     if (res.ok) {
       await refreshDb();
       setModalOpen(false);
-      setNewUser({ name: '', email: '', role: 'manager_essence', twoFactorEnabled: true });
-      notify('Collaborateur ajouté à l’équipe.');
+      setNewUser({ name: '', email: '', password: '', role: 'super_admin', twoFactorEnabled: true });
+      notify(
+        newUser.password
+          ? 'Compte administrateur créé avec identifiants de connexion.'
+          : 'Collaborateur ajouté à l’équipe.'
+      );
+    } else {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      notify(err.error || 'Impossible de créer ce compte.');
     }
   }
 
@@ -358,7 +366,7 @@ export function TeamSecurityModule({
         <div className="bo-modal-backdrop" onClick={() => setModalOpen(false)}>
           <form className="bo-modal" onClick={(e) => e.stopPropagation()} onSubmit={createStaff}>
             <div className="bo-card-head">
-              <h3>Ajouter un collaborateur</h3>
+              <h3>Créer un compte administrateur</h3>
               <button type="button" onClick={() => setModalOpen(false)}>
                 <X size={18} />
               </button>
@@ -373,12 +381,23 @@ export function TeamSecurityModule({
                 />
               </div>
               <div className="bo-field">
-                <label>E-mail professionnel</label>
+                <label>E-mail de connexion</label>
                 <input
                   type="email"
                   required
                   value={newUser.email}
                   onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+                />
+              </div>
+              <div className="bo-field full">
+                <label>Mot de passe de connexion (min. 8 caractères)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newUser.password}
+                  onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                  placeholder="Choisissez un mot de passe sécurisé"
                 />
               </div>
               <div className="bo-field full">

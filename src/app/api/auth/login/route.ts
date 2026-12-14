@@ -37,13 +37,17 @@ export async function POST(request: Request) {
     const maxAge = body.rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24 * 7;
     const token = signSessionToken(publicUser, maxAge);
 
+    const isHttps =
+      request.url.startsWith('https://') ||
+      request.headers.get('x-forwarded-proto') === 'https';
+
     const response = NextResponse.json({ user: publicUser });
     response.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: 'lax',
       path: '/',
       maxAge,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
     });
     return response;
   } catch (err) {

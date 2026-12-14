@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   Bell,
@@ -13,6 +14,7 @@ import {
   Headphones,
   LayoutDashboard,
   Lock,
+  LogOut,
   Menu,
   Package,
   RefreshCw,
@@ -127,7 +129,8 @@ const MODULE_META: Record<
 };
 
 export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
-  const { notify } = useMarketplace();
+  const router = useRouter();
+  const { notify, authUser, logout } = useMarketplace();
   const [db, setDb] = useState<StoreDb>(initialDb);
   const [activeRole, setActiveRole] = useState<AdminRole>('super_admin');
   const [selectedBrandScope, setSelectedBrandScope] = useState<BrandId | 'all'>('all');
@@ -168,7 +171,7 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
     () => db.staffUsers.find((u) => u.role === activeRole) ?? db.staffUsers[0],
     [db.staffUsers, activeRole]
   );
-  const activeActorName = currentStaffUser?.name ?? roleDef.label;
+  const activeActorName = authUser?.fullName || currentStaffUser?.name || roleDef.label;
 
   useEffect(() => {
     if (!canAccessModule(activeRole, activeModule)) {
@@ -533,6 +536,22 @@ export function AdminShell({ initialDb }: { initialDb: StoreDb }) {
             </span>
             {!collapsed && <span>Voir la boutique</span>}
           </Link>
+          <button
+            type="button"
+            className="bo-nav-btn"
+            title="Déconnexion"
+            data-tooltip="Déconnexion"
+            onClick={async () => {
+              await logout();
+              router.push('/connexion');
+              router.refresh();
+            }}
+          >
+            <span className="bo-nav-ic">
+              <LogOut size={15} />
+            </span>
+            {!collapsed && <span>Déconnexion</span>}
+          </button>
         </div>
       </aside>
 

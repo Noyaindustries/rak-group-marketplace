@@ -465,7 +465,7 @@ export function PublicHeader({
             </Link>
 
             <Link
-              href={authUser ? '/compte' : '/connexion'}
+              href={authUser ? (authUser.role === 'admin' ? '/admin' : '/compte') : '/connexion'}
               className="ux-icon-btn"
               aria-label={authUser ? `Compte connecté (${authUser.fullName})` : 'Se connecter'}
               title={authUser ? authUser.fullName : 'Connexion / Inscription'}

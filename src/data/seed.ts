@@ -1574,6 +1574,15 @@ const SAMPLE_STAFF: StaffUser[] = [
     lastLoginAt: '2026-12-05T09:00:00Z',
   },
   {
+    id: 'st-admin-rakne',
+    name: "Administrateur Rak'ne",
+    email: 'admin@rakne.com',
+    role: 'super_admin',
+    twoFactorEnabled: true,
+    active: true,
+    lastLoginAt: '2026-12-14T15:00:00Z',
+  },
+  {
     id: 'st-7',
     name: 'Salimata Coulibaly',
     email: 'marketing@rakgroup.com',
@@ -1839,6 +1848,17 @@ const SAMPLE_AUTH_USERS: AuthUser[] = [
     passwordHash:
       'f1e2d3c4b5a69788:bfedbea6ba2e77549deeb67474855fa1f18f140f81aabeb8d3015aa9f063a99ad9f9c943f13aa75dbb1a7bc5f8fd83cf98e67ce7e0465f429243e5b346538184',
     createdAt: '2026-08-01T08:00:00Z',
+  },
+  {
+    id: 'usr-admin-rakne',
+    fullName: "Administrateur Rak'ne",
+    email: 'admin@rakne.com',
+    phone: '+225 07 08 40 18 90',
+    city: 'Abidjan',
+    role: 'admin',
+    passwordHash:
+      'c4d9e1f2a7b80356:c89244ed01c55c84f6c2d2665d2af1c2340fb3dfab06d0c0880ed8624286e96dfb42c9e7718941cb0065d42bc756776a423ccd3e3b9683832d3c1eac18996b94',
+    createdAt: '2026-12-14T15:00:00Z',
   },
 ];
 

@@ -91,6 +91,10 @@ export async function POST(request: Request) {
       );
     }
 
+    const isHttps =
+      request.url.startsWith('https://') ||
+      request.headers.get('x-forwarded-proto') === 'https';
+
     const token = signSessionToken(result.user, 60 * 60 * 24 * 7);
     const response = NextResponse.json({ user: result.user }, { status: 201 });
     response.cookies.set(SESSION_COOKIE_NAME, token, {
@@ -98,7 +102,7 @@ export async function POST(request: Request) {
       sameSite: 'lax',
       path: '/',
       maxAge: 60 * 60 * 24 * 7,
-      secure: process.env.NODE_ENV === 'production',
+      secure: isHttps,
     });
     return response;
   } catch (err) {

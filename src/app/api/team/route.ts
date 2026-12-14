@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { hashPassword } from '@/lib/auth';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { AdminRole, StaffUser } from '@/lib/types';
 
@@ -8,29 +9,60 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const body = (await request.json()) as Partial<StaffUser>;
+  const body = (await request.json()) as Partial<StaffUser> & { password?: string };
   if (!body.name || !body.email || !body.role) {
     return NextResponse.json({ error: 'Nom, e-mail et rôle obligatoires' }, { status: 400 });
+  }
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (password && password.length < 8) {
+    return NextResponse.json(
+      { error: 'Le mot de passe doit contenir au moins 8 caractères.' },
+      { status: 400 }
+    );
   }
   const actor = extractActor(request);
 
   const created = mutateDb((db) => {
+    const email = body.email!.trim().toLowerCase();
+    const fullName = body.name!.trim();
     const user: StaffUser = {
       id: `st-${Date.now().toString(36)}`,
-      name: body.name!.trim(),
-      email: body.email!.trim().toLowerCase(),
+      name: fullName,
+      email,
       role: body.role as AdminRole,
       twoFactorEnabled: body.twoFactorEnabled ?? true,
       active: body.active ?? true,
       lastLoginAt: new Date().toISOString(),
     };
     db.staffUsers.push(user);
+
+    if (password.length >= 8) {
+      const existingAuth = db.authUsers.find((u) => u.email.toLowerCase() === email);
+      const hashed = hashPassword(password);
+      if (existingAuth) {
+        existingAuth.fullName = fullName;
+        existingAuth.role = 'admin';
+        existingAuth.passwordHash = hashed;
+      } else {
+        db.authUsers.push({
+          id: `usr-admin-${Date.now().toString(36)}`,
+          fullName,
+          email,
+          phone: '',
+          city: 'Abidjan',
+          role: 'admin',
+          passwordHash: hashed,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+
     appendAuditLog(db, {
       ...actor,
       module: 'team',
-      action: 'Ajout collaborateur',
+      action: password ? 'Création compte admin' : 'Ajout collaborateur',
       target: user.name,
-      details: `Rôle : ${user.role} · 2FA ${user.twoFactorEnabled ? 'activée' : 'désactivée'}`,
+      details: `Rôle : ${user.role} · 2FA ${user.twoFactorEnabled ? 'activée' : 'désactivée'}${password ? ' · Accès connexion activé' : ''}`,
     });
     return user;
   });
@@ -73,6 +105,12 @@ export async function DELETE(request: NextRequest) {
     const idx = db.staffUsers.findIndex((u) => u.id === id);
     if (idx === -1) return null;
     const [item] = db.staffUsers.splice(idx, 1);
+    const adminAuthCount = db.authUsers.filter((u) => u.role === 'admin').length;
+    if (adminAuthCount > 1) {
+      db.authUsers = db.authUsers.filter(
+        (u) => !(u.role === 'admin' && u.email.toLowerCase() === item.email.toLowerCase())
+      );
+    }
     appendAuditLog(db, {
       ...actor,
       module: 'team',

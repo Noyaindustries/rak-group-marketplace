@@ -14,7 +14,6 @@ import {
   MapPin,
   Phone,
   ShieldCheck,
-  Sparkles,
   User,
 } from 'lucide-react';
 import { useMarketplace } from './MarketplaceContext';
@@ -104,12 +103,6 @@ export function AuthFormClient({ mode }: { mode: 'login' | 'register' }) {
     } finally {
       setLoading(false);
     }
-  }
-
-  function fillDemoCustomer() {
-    setEmail('mireille.kouassi@example.com');
-    setPassword('RakGroup2026!');
-    setError(null);
   }
 
   return (
@@ -338,13 +331,6 @@ export function AuthFormClient({ mode }: { mode: 'login' | 'register' }) {
                   />
                   <span>Rester connectée (30 jours)</span>
                 </label>
-                <button
-                  type="button"
-                  className="auth-demo-btn"
-                  onClick={fillDemoCustomer}
-                >
-                  <Sparkles size={13} /> Compte démo cliente
-                </button>
               </div>
             ) : (
               <label className="auth-check">

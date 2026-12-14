@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { INITIAL_DB } from '@/data/seed';
 import {
   hashPassword,
   signSessionToken,
@@ -46,5 +47,13 @@ describe('Rak Group Auth Security', () => {
       -10
     );
     expect(verifySessionToken(expired)).toBeNull();
+  });
+
+  it('includes the seeded admin@rakne.com super-admin account with valid scrypt credentials', () => {
+    const admin = INITIAL_DB.authUsers.find((u) => u.email === 'admin@rakne.com');
+    expect(admin).toBeDefined();
+    expect(admin?.role).toBe('admin');
+    expect(verifyPassword('AdminRakne2026!', admin!.passwordHash)).toBe(true);
+    expect(verifyPassword('WrongPassword', admin!.passwordHash)).toBe(false);
   });
 });
