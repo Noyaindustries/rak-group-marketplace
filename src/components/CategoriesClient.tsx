@@ -88,7 +88,7 @@ export function CategoriesClient({
           {filtered.map((cat) => {
             const b = getBrandOrFallback(cat.brand, brandMap);
             const matchingProducts = products.filter(
-              (p) => p.brand === cat.brand && p.cat === cat.name
+              (p) => p.active !== false && p.brand === cat.brand && p.cat === cat.name
             );
             const minPrice = matchingProducts.length
               ? Math.min(...matchingProducts.map((p) => priceFrom(p)))

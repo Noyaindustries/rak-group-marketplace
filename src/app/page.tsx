@@ -28,8 +28,9 @@ import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
-  const db = readDb();
+export default async function HomePage() {
+  const db = await readDb();
+  const activeProducts = db.products.filter((p) => p.active !== false);
   const branding = resolveBrandIdentity(db.storeSettings);
   const activeBrands = getActiveBrands(db.brands);
   const brandMap = buildBrandMap(db.brands);
@@ -146,7 +147,7 @@ export default function HomePage() {
       </ScrollReveal>
 
       <MaisonStatsBand
-        productCount={db.products.length}
+        productCount={activeProducts.length}
         lookDiscountPct={lookPct}
         reviewsCount={2140 + db.reviews.length}
       />
@@ -215,7 +216,7 @@ export default function HomePage() {
 
       <InteractiveRitualBuilder
         looks={activeLooks}
-        products={db.products}
+        products={activeProducts}
         lookDiscountRate={db.storeSettings.lookDiscountRate}
       />
 
@@ -274,10 +275,10 @@ export default function HomePage() {
       </ScrollReveal>
 
       <ScrollReveal variant="up">
-        <HomeInteractiveShowcase products={db.products} />
+        <HomeInteractiveShowcase products={activeProducts} />
       </ScrollReveal>
 
-      <LimitedEditionsSpotlight products={db.products} />
+      <LimitedEditionsSpotlight products={activeProducts} />
 
       {(activeFlash || publicPromos.length > 0) && (
         <ScrollReveal variant="scale">

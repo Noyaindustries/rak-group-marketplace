@@ -45,6 +45,7 @@ interface MarketplaceContextValue {
   brandMap: Record<string, Brand>;
   syncStoreSettings: (next: StoreSettings) => void;
   syncBrands: (next: Brand[]) => void;
+  syncProducts: (next?: Product[]) => Promise<void>;
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
   openCartDrawer: () => void;
@@ -92,6 +93,7 @@ export function MarketplaceProvider({
   const [liveBrands, setLiveBrands] = useState<Brand[]>(() =>
     sortBrands(initialBrands && initialBrands.length ? initialBrands : INITIAL_BRANDS)
   );
+  const [liveProducts, setLiveProducts] = useState<Product[]>(products);
 
   useEffect(() => {
     if (storeSettings) {
@@ -104,6 +106,10 @@ export function MarketplaceProvider({
       setLiveBrands(sortBrands(initialBrands));
     }
   }, [initialBrands]);
+
+  useEffect(() => {
+    setLiveProducts(products);
+  }, [products]);
 
   const syncStoreSettings = useCallback((next: StoreSettings) => {
     setLiveSettings({ ...DEFAULT_STORE_SETTINGS, ...next });
@@ -118,6 +124,29 @@ export function MarketplaceProvider({
     setLiveBrands(sortBrands(next));
     try {
       localStorage.setItem('rak_brands_updated', String(Date.now()));
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const syncProducts = useCallback(async (next?: Product[]) => {
+    if (Array.isArray(next)) {
+      setLiveProducts(next);
+    } else {
+      try {
+        const res = await fetch('/api/products', { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as { products?: Product[] };
+          if (Array.isArray(data.products)) {
+            setLiveProducts(data.products);
+          }
+        }
+      } catch {
+        // ignore network errors
+      }
+    }
+    try {
+      localStorage.setItem('rak_products_updated', String(Date.now()));
     } catch {
       // ignore storage errors
     }
@@ -150,11 +179,26 @@ export function MarketplaceProvider({
       }
     };
 
+    const refreshProductsFromApi = async () => {
+      try {
+        const res = await fetch('/api/products', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as { products?: Product[] };
+        if (Array.isArray(data.products)) {
+          setLiveProducts(data.products);
+        }
+      } catch {
+        // ignore network errors
+      }
+    };
+
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'rak_settings_updated') {
         void refreshSettingsFromApi();
       } else if (e.key === 'rak_brands_updated') {
         void refreshBrandsFromApi();
+      } else if (e.key === 'rak_products_updated') {
+        void refreshProductsFromApi();
       }
     };
     window.addEventListener('storage', onStorage);
@@ -381,6 +425,7 @@ export function MarketplaceProvider({
       brandMap,
       syncStoreSettings,
       syncBrands,
+      syncProducts,
       refreshAuth,
       logout,
       openCartDrawer,
@@ -412,6 +457,7 @@ export function MarketplaceProvider({
       brandMap,
       syncStoreSettings,
       syncBrands,
+      syncProducts,
       refreshAuth,
       logout,
       openCartDrawer,
@@ -431,9 +477,14 @@ export function MarketplaceProvider({
     ]
   );
 
+  const activePublicProducts = useMemo(
+    () => liveProducts.filter((p) => p.active !== false),
+    [liveProducts]
+  );
+
   return (
     <MarketplaceContext.Provider value={contextValue}>
-      <SiteShell products={products} announcementBar={liveSettings.announcementBar}>
+      <SiteShell products={activePublicProducts} announcementBar={liveSettings.announcementBar}>
         {children}
       </SiteShell>
 

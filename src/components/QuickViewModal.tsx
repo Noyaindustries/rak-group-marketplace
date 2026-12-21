@@ -43,6 +43,8 @@ export function QuickViewModal({
       {
         key: `${product.id}|${label}`,
         id: product.id,
+        name: product.name,
+        brand: product.brand,
         label,
         price,
         qty,
@@ -206,6 +208,32 @@ export function QuickViewModal({
                 </div>
               </>
             )}
+
+            {product.brand !== 'essence' &&
+              product.brand !== 'hair' &&
+              product.brand !== 'sandale' &&
+              product.variants &&
+              product.variants.length > 0 && (
+                <>
+                  <div className="opt-label" style={{ marginTop: 12 }}>
+                    <span>Format</span>
+                    <span className="muted">{product.variants[sel.v]?.l}</span>
+                  </div>
+                  <div className="opts">
+                    {product.variants.map((v, i) => (
+                      <button
+                        key={v.l}
+                        type="button"
+                        className={`opt ${sel.v === i ? 'active' : ''}`}
+                        onClick={() => setSel((prev) => ({ ...prev, v: i }))}
+                      >
+                        {v.l}
+                        <small>{formatFcfa(v.p)}</small>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
 
             {err && <div className="err">{err}</div>}
 

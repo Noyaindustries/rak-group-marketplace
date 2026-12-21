@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Ruler, ShoppingBag, Sparkles } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { useMarketplace } from '@/components/MarketplaceContext';
-import { BRANDS, LOOK_PRESETS } from '@/data/seed';
+import { LOOK_PRESETS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import {
   defaultSelection,
   formatFcfa,
@@ -30,7 +31,7 @@ export function LookBuilderClient({
   lookDiscountRate?: number;
 }) {
   const router = useRouter();
-  const { addToCart, notify, openSizeGuide } = useMarketplace();
+  const { addToCart, notify, openSizeGuide, brandMap } = useMarketplace();
   const byId = new Map(products.map((p) => [p.id, p]));
 
   const presetList: Array<{ key: string; name: string; hair: string; essence: string; sandale: string }> =
@@ -112,6 +113,8 @@ export function LookBuilderClient({
         {
           key: `${p.id}|${label}`,
           id: p.id,
+          name: p.name,
+          brand: p.brand,
           label,
           price: unitPrice(p, sel),
           qty: 1,
@@ -179,8 +182,8 @@ export function LookBuilderClient({
       <div className="look-layout">
         <div>
           {steps.map((st) => {
-            const brand = BRANDS[st.b];
-            const list = products.filter((p) => p.brand === st.b);
+            const brand = getBrandOrFallback(st.b, brandMap);
+            const list = products.filter((p) => p.brand === st.b && p.active !== false);
             return (
               <div key={st.b} className="look-step">
                 <div className="look-step-head">
@@ -311,7 +314,7 @@ export function LookBuilderClient({
         <aside className="summary">
           <h3>Votre look</h3>
           {steps.map((st) => {
-            const brand = BRANDS[st.b];
+            const brand = getBrandOrFallback(st.b, brandMap);
             const p = selected[st.b] ? byId.get(selected[st.b]!) : null;
             const bg = p ? p.bg ?? brand.bg : null;
             const sel = p ? selectionFor(p) : null;

@@ -11,12 +11,14 @@ function slugifyCategory(name: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const brand = searchParams.get('brand') as BrandId | null;
   const activeOnly = searchParams.get('active') === '1';
 
-  const db = readDb();
+  const db = await readDb();
   const categories = [...db.categories]
     .filter((c) => (!brand || c.brand === brand) && (!activeOnly || c.active))
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'fr'));
@@ -37,7 +39,7 @@ export async function POST(request: Request) {
     }
 
     const { actorName, actorRole } = extractActor(request);
-    const created = mutateDb((db) => {
+    const created = await mutateDb((db) => {
       const targetBrand = db.brands.find((b) => b.id === brand);
       if (!targetBrand) {
         return { invalidBrand: true as const };
@@ -113,7 +115,7 @@ export async function PUT(request: Request) {
     }
 
     const { actorName, actorRole } = extractActor(request);
-    const result = mutateDb((db) => {
+    const result = await mutateDb((db) => {
       const idx = db.categories.findIndex((c) => c.id === body.id);
       if (idx === -1) return null;
 
@@ -178,7 +180,7 @@ export async function DELETE(request: Request) {
   }
 
   const { actorName, actorRole } = extractActor(request);
-  const deleted = mutateDb((db) => {
+  const deleted = await mutateDb((db) => {
     const idx = db.categories.findIndex((c) => c.id === id);
     if (idx === -1) return null;
     const [removed] = db.categories.splice(idx, 1);

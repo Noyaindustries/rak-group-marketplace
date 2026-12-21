@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = mutateDb((db) => {
+    const result = await mutateDb((db) => {
       const exists = db.authUsers.some((u) => u.email.toLowerCase() === email);
       if (exists) {
         return { conflict: true as const };

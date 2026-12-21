@@ -4,9 +4,9 @@ import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rakgroup.com';
-  const db = readDb();
+  const db = await readDb();
   const now = new Date();
 
   const staticRoutes = [

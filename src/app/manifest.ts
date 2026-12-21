@@ -2,8 +2,10 @@ import type { MetadataRoute } from 'next';
 import { resolveBrandIdentity } from '@/lib/branding';
 import { readDb } from '@/lib/store';
 
-export default function manifest(): MetadataRoute.Manifest {
-  const db = readDb();
+export const dynamic = 'force-dynamic';
+
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const db = await readDb();
   const branding = resolveBrandIdentity(db.storeSettings);
 
   return {

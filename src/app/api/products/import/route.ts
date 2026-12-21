@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   }
 
   const actor = extractActor(request);
-  const createdList = mutateDb((db) => {
+  const createdList = await mutateDb((db) => {
     const inserted: Product[] = [];
     for (const item of body.products!) {
       if (!item.name || !item.brand || !item.cat) continue;

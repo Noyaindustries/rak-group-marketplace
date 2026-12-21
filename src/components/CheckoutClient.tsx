@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -8,6 +8,7 @@ import {
   CreditCard,
   Gift,
   MapPin,
+  Package,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -48,7 +49,7 @@ export function CheckoutClient({
     : 'domicile';
   const initialGiftWrap = searchParams.get('gift') === '1';
   const initialGiftMsg = searchParams.get('giftMsg') ?? '';
-  const { cart, clearCart, notify, brandMap, storeSettings } = useMarketplace();
+  const { cart, clearCart, notify, brandMap, storeSettings, authUser } = useMarketplace();
   const activePayMethods = resolvePaymentMethods(storeSettings ?? settings).filter((m) => m.active);
   const momoMethods = activePayMethods.filter((m) => m.category === 'momo');
   const momoOperators =
@@ -67,6 +68,9 @@ export function CheckoutClient({
   const [payId, setPayId] = useState<PaymentId>('momo');
   const [momoOperator, setMomoOperator] = useState(momoOperators[0] ?? 'Orange Money');
   const [submitting, setSubmitting] = useState(false);
+  const [completedOrderNo, setCompletedOrderNo] = useState<string | null>(null);
+  const [acceptCgv, setAcceptCgv] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [giftWrap, setGiftWrap] = useState(initialGiftWrap);
   const [giftMessage, setGiftMessage] = useState(initialGiftMsg);
   const [form, setForm] = useState({
@@ -79,10 +83,52 @@ export function CheckoutClient({
     city: 'Abidjan',
     country: "Côte d'Ivoire",
   });
+  const prefilledForUserRef = useRef<string | null>(null);
+  const cgvRef = useRef<HTMLLabelElement>(null);
+
+  useEffect(() => {
+    if (!authUser || prefilledForUserRef.current === authUser.id) return;
+    prefilledForUserRef.current = authUser.id;
+    const parts = (authUser.fullName || '').trim().split(/\s+/).filter(Boolean);
+    const firstName = parts[0] || '';
+    const lastName = parts.slice(1).join(' ');
+    setForm((prev) => ({
+      ...prev,
+      email: authUser.email || prev.email,
+      phone: authUser.phone || prev.phone,
+      firstName: firstName || prev.firstName,
+      lastName: lastName || prev.lastName,
+      city: authUser.city || prev.city,
+    }));
+  }, [authUser]);
 
   const byId = new Map(products.map((p) => [p.id, p]));
   const totals = calculateTotals(cart, byId, { shipId, promoCode, promotions, settings });
   const freeThreshold = settings?.freeShippingThreshold ?? FREE_SHIPPING_THRESHOLD;
+
+  if (completedOrderNo) {
+    return (
+      <div className="container" style={{ padding: '72px 24px', textAlign: 'center', maxWidth: 560 }}>
+        <div className="big-check" style={{ margin: '0 auto 18px' }}>
+          <Check size={36} />
+        </div>
+        <div className="eyebrow">Commande {completedOrderNo}</div>
+        <h1 style={{ fontSize: 'clamp(24px, 4.5vw, 36px)', marginTop: 10 }}>
+          Commande validée avec succès !
+        </h1>
+        <p className="muted" style={{ marginTop: 10 }}>
+          Redirection vers votre récapitulatif de commande…
+        </p>
+        <Link
+          href={`/confirmation/${encodeURIComponent(completedOrderNo)}`}
+          className="btn btn-dark"
+          style={{ marginTop: 22 }}
+        >
+          Voir ma confirmation
+        </Link>
+      </div>
+    );
+  }
 
   if (!cart.length) {
     return (
@@ -100,6 +146,16 @@ export function CheckoutClient({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setSubmitError(null);
+
+    if (!acceptCgv) {
+      const msg = 'Veuillez accepter les conditions générales de vente avant de valider votre commande.';
+      setSubmitError(msg);
+      notify(msg);
+      cgvRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     setSubmitting(true);
     try {
       const selectedExtra = extraCheckoutMethods.find((m) => m.id === payId);
@@ -128,13 +184,23 @@ export function CheckoutClient({
           giftMessage,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        notify(data.error || 'Erreur lors du paiement.');
+      const data = (await res.json().catch(() => ({}))) as {
+        order?: { no: string };
+        error?: string;
+      };
+      if (!res.ok || !data.order?.no) {
+        const msg = data.error || 'Erreur lors de la validation de votre commande.';
+        setSubmitError(msg);
+        notify(msg);
         return;
       }
+      setCompletedOrderNo(data.order.no);
       clearCart();
-      router.push(`/confirmation/${data.order.no}`);
+      router.push(`/confirmation/${encodeURIComponent(data.order.no)}`);
+    } catch {
+      const msg = 'Erreur réseau lors du paiement. Vérifiez votre connexion et réessayez.';
+      setSubmitError(msg);
+      notify(msg);
     } finally {
       setSubmitting(false);
     }
@@ -297,7 +363,7 @@ export function CheckoutClient({
                 </label>
               );
             })}
-            <p className="hint">Une seule expédition regroupe vos articles des trois marques.</p>
+            <p className="hint">Une seule expédition regroupe vos articles de nos univers.</p>
           </div>
 
           <div className="form-card">
@@ -426,8 +492,26 @@ export function CheckoutClient({
               </div>
             )}
 
-            <label className="check" style={{ marginTop: 8 }}>
-              <input type="checkbox" required /> J&apos;accepte les conditions générales de vente
+            <label
+              ref={cgvRef}
+              className="check"
+              style={{
+                marginTop: 8,
+                padding: submitError && !acceptCgv ? '8px 10px' : undefined,
+                borderRadius: 10,
+                border: submitError && !acceptCgv ? '1px solid #B84A39' : undefined,
+                background: submitError && !acceptCgv ? '#FDF1EF' : undefined,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={acceptCgv}
+                onChange={(e) => {
+                  setAcceptCgv(e.target.checked);
+                  if (e.target.checked) setSubmitError(null);
+                }}
+              />{' '}
+              J&apos;accepte les conditions générales de vente
             </label>
             <div style={{ marginTop: 14 }}>
               <PaymentSecurityBadges variant="light" showHeader showTrustRow />
@@ -440,7 +524,25 @@ export function CheckoutClient({
           <div className="mini-items">
             {cart.map((item) => {
               const p = byId.get(item.id);
-              if (!p) return null;
+              if (!p) {
+                const fallbackBrand = item.brand ? getBrandOrFallback(item.brand, brandMap) : null;
+                return (
+                  <div key={item.key} className="mini">
+                    <div className="ma" style={{ background: 'var(--cream)' }}>
+                      <Package size={20} color="#B08D57" />
+                      <em>{item.qty}</em>
+                    </div>
+                    <div>
+                      <b style={{ display: 'block', fontWeight: 500 }}>{item.name || item.label}</b>
+                      {fallbackBrand && (
+                        <small style={{ color: fallbackBrand.color }}>{fallbackBrand.name} · </small>
+                      )}
+                      <small className="muted">{item.label}</small>
+                    </div>
+                    <span>{formatFcfa(item.price * item.qty)}</span>
+                  </div>
+                );
+              }
               const brand = getBrandOrFallback(p.brand, brandMap);
               const bg = p.bg ?? brand.bg;
               return (
@@ -490,6 +592,12 @@ export function CheckoutClient({
             <span>{formatFcfa(totals.total)}</span>
           </div>
 
+          {submitError && (
+            <div className="err" role="alert" style={{ marginTop: 12 }}>
+              {submitError}
+            </div>
+          )}
+
           <button
             type="submit"
             form="chkForm"
@@ -501,7 +609,7 @@ export function CheckoutClient({
             {submitting ? 'Traitement…' : `Payer ${formatFcfa(totals.total)}`}
           </button>
           <div className="secure">
-            Un seul paiement pour {totals.brands.length} marque
+            Un seul paiement pour {Math.max(1, totals.brands.length)} marque
             {totals.brands.length > 1 ? 's' : ''} · SSL · 3-D Secure
           </div>
           <div style={{ marginTop: 10 }}>

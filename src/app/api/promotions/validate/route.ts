@@ -5,7 +5,7 @@ import type { CartItem } from '@/lib/types';
 
 export async function POST(request: NextRequest) {
   const body = (await request.json()) as { code?: string; items?: CartItem[] };
-  const db = readDb();
+  const db = await readDb();
   const productsById = new Map(db.products.map((p) => [p.id, p]));
   const items = body.items ?? [];
   const sub = items.reduce((s, i) => s + i.price * i.qty, 0);

@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = readDb();
+    const db = await readDb();
     const user = db.authUsers.find((u) => u.email.toLowerCase() === email);
     if (!user || !verifyPassword(password, user.passwordHash)) {
       return NextResponse.json(

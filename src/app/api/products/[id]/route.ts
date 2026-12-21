@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { Product } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const db = readDb();
+  const db = await readDb();
   const product = db.products.find((p) => p.id === id);
   if (!product) {
     return NextResponse.json({ error: 'Produit introuvable' }, { status: 404 });
@@ -23,7 +25,7 @@ export async function PATCH(
   const body = (await request.json()) as Partial<Product> & { stockReason?: string };
   const actor = extractActor(request);
 
-  const updated = mutateDb((db) => {
+  const updated = await mutateDb((db) => {
     const idx = db.products.findIndex((p) => p.id === id);
     if (idx === -1) return null;
     const current = db.products[idx];
@@ -100,7 +102,7 @@ export async function DELETE(
   const { id } = await params;
   const actor = extractActor(request);
 
-  const deleted = mutateDb((db) => {
+  const deleted = await mutateDb((db) => {
     const idx = db.products.findIndex((p) => p.id === id);
     if (idx === -1) return null;
     const [removed] = db.products.splice(idx, 1);

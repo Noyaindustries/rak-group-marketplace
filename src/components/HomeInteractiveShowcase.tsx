@@ -8,16 +8,30 @@ import { ProductCard } from './ProductCard';
 
 type ShowcaseTab = 'all' | BrandId | 'special';
 
+const INITIAL_SEED_IDS = new Set([
+  'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  's1', 's2', 's3', 's4', 's5', 's6',
+  'p1', 'p2', 'p3', 'p4',
+]);
+
+const SIGNATURE_IDS = ['h1', 'e1', 's1', 'p1', 'e5', 'h3', 's5', 'p4'];
+
 export function HomeInteractiveShowcase({ products }: { products: Product[] }) {
   const { brands } = useMarketplace();
   const [tab, setTab] = useState<ShowcaseTab>('all');
 
+  const activeProducts = useMemo(
+    () => products.filter((p) => p.active !== false),
+    [products]
+  );
+
   const counts = useMemo(() => {
     const byBrand: Record<string, number> = {};
-    for (const p of products) {
+    for (const p of activeProducts) {
       byBrand[p.brand] = (byBrand[p.brand] ?? 0) + 1;
     }
-    const special = products.filter(
+    const special = activeProducts.filter(
       (p) =>
         p.cat === 'Coffrets' ||
         p.cat === 'Coffrets bio' ||
@@ -25,27 +39,49 @@ export function HomeInteractiveShowcase({ products }: { products: Product[] }) {
         p.cat === 'Packs découverte'
     ).length;
     return {
-      all: products.length,
+      all: activeProducts.length,
       byBrand,
       special,
     };
-  }, [products]);
+  }, [activeProducts]);
 
   const visible = useMemo(() => {
     let list: Product[];
     if (tab === 'all') {
-      const ids = ['h1', 'e1', 's1', 'p1', 'e5', 'h3', 's5', 'p4'];
-      const byId = new Map(products.map((p) => [p.id, p]));
-      list = ids.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
-      // Also include top products from any newly added custom brands
+      const added = activeProducts.filter((p) => !INITIAL_SEED_IDS.has(p.id));
+      const byId = new Map(activeProducts.map((p) => [p.id, p]));
+      const seen = new Set<string>();
+      list = [];
+
+      for (const p of added) {
+        if (!seen.has(p.id)) {
+          list.push(p);
+          seen.add(p.id);
+        }
+      }
+
+      const maxCount = Math.max(8, added.length + 4);
+      for (const id of SIGNATURE_IDS) {
+        if (list.length >= maxCount) break;
+        const p = byId.get(id);
+        if (p && !seen.has(p.id)) {
+          list.push(p);
+          seen.add(p.id);
+        }
+      }
+
+      // Ensure at least one active product per newly added custom brand is showcased
       for (const b of brands) {
         if (!list.some((p) => p.brand === b.id)) {
-          const firstCustom = products.find((p) => p.brand === b.id && p.active !== false);
-          if (firstCustom) list.push(firstCustom);
+          const firstCustom = activeProducts.find((p) => p.brand === b.id);
+          if (firstCustom && !seen.has(firstCustom.id)) {
+            list.push(firstCustom);
+            seen.add(firstCustom.id);
+          }
         }
       }
     } else if (tab === 'special') {
-      list = products.filter(
+      list = activeProducts.filter(
         (p) =>
           p.cat === 'Coffrets' ||
           p.cat === 'Coffrets bio' ||
@@ -53,10 +89,10 @@ export function HomeInteractiveShowcase({ products }: { products: Product[] }) {
           p.cat === 'Packs découverte'
       );
     } else {
-      list = products.filter((p) => p.brand === tab).slice(0, 8);
+      list = activeProducts.filter((p) => p.brand === tab);
     }
     return list;
-  }, [products, tab, brands]);
+  }, [activeProducts, tab, brands]);
 
   const tabs: Array<{ id: ShowcaseTab; label: string; count: number; dot?: string }> = [
     { id: 'all', label: 'Toute la Maison', count: counts.all },
@@ -80,7 +116,7 @@ export function HomeInteractiveShowcase({ products }: { products: Product[] }) {
               </h2>
             </div>
             <Link className="link" href="/recherche">
-              Explorer tout le catalogue ({products.length}) →
+              Explorer tout le catalogue ({activeProducts.length}) →
             </Link>
           </div>
 

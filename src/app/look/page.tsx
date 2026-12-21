@@ -9,7 +9,7 @@ export default async function LookPage({
   searchParams: Promise<{ preset?: string }>;
 }) {
   const { preset } = await searchParams;
-  const db = readDb();
+  const db = await readDb();
   return (
     <LookBuilderClient
       products={db.products}

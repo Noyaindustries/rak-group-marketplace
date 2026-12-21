@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { AdviceRequest, AdviceStatus } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({ adviceRequests: db.adviceRequests });
 }
 
@@ -13,7 +15,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Prénom et occasion requis' }, { status: 400 });
   }
 
-  const created = mutateDb((db) => {
+  const created = await mutateDb((db) => {
     const reqItem: AdviceRequest = {
       id: `ADV-${Math.floor(1000 + Math.random() * 8999)}`,
       productName: body.productName || 'Rak Hair',
@@ -45,7 +47,7 @@ export async function PATCH(request: NextRequest) {
   }
   const actor = extractActor(request);
 
-  const updated = mutateDb((db) => {
+  const updated = await mutateDb((db) => {
     const item = db.adviceRequests.find((a) => a.id === body.id);
     if (!item) return null;
     if (body.status) item.status = body.status;

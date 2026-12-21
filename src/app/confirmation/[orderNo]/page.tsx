@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Check } from 'lucide-react';
-import { BRANDS } from '@/data/seed';
+import { getBrandOrFallback } from '@/lib/brands';
 import { formatFcfa } from '@/lib/pricing';
 import { readDb } from '@/lib/store';
 
@@ -13,11 +13,13 @@ export default async function ConfirmationPage({
   params: Promise<{ orderNo: string }>;
 }) {
   const { orderNo } = await params;
-  const db = readDb();
+  const db = await readDb();
   const order = db.orders.find((o) => o.no === orderNo);
   if (!order) notFound();
 
-  const brandNames = order.breakdown.map((b) => BRANDS[b.brand].name).join(', ');
+  const brandNames = order.breakdown
+    .map((b) => getBrandOrFallback(b.brand, db.brands).name)
+    .join(', ');
 
   return (
     <div className="confirm">
@@ -52,16 +54,19 @@ export default async function ConfirmationPage({
           (CHK-01 · prorata automatique)
         </span>
         <div className="breakdown">
-          {order.breakdown.map((b) => (
-            <div key={b.brand} className="bd">
-              <i style={{ background: BRANDS[b.brand].color }} />
-              <span>{BRANDS[b.brand].name}</span>
-              <span>
-                {formatFcfa(b.net)}
-                {b.discountShare > 0 ? ` (brut ${formatFcfa(b.gross)})` : ''}
-              </span>
-            </div>
-          ))}
+          {order.breakdown.map((b) => {
+            const brand = getBrandOrFallback(b.brand, db.brands);
+            return (
+              <div key={b.brand} className="bd">
+                <i style={{ background: brand.color }} />
+                <span>{brand.name}</span>
+                <span>
+                  {formatFcfa(b.net)}
+                  {b.discountShare > 0 ? ` (brut ${formatFcfa(b.gross)})` : ''}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
 

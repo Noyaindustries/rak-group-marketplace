@@ -72,6 +72,13 @@ function renderCommitIcon(name: string, color: string) {
   }
 }
 
+const INITIAL_SEED_IDS = new Set([
+  'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  's1', 's2', 's3', 's4', 's5', 's6',
+  'p1', 'p2', 'p3', 'p4',
+]);
+
 export function BrandCatalogClient({
   brand,
   products,
@@ -84,15 +91,27 @@ export function BrandCatalogClient({
   banner?: BrandBanner;
 }) {
   const { openSizeGuide } = useMarketplace();
+  const priceCeiling = useMemo(
+    () =>
+      Math.max(
+        200000,
+        ...products.map((p) => Math.ceil(priceFrom(p) / 5000) * 5000)
+      ),
+    [products]
+  );
   const [cats, setCats] = useState<string[]>(
     initialCategory && brand.cats.includes(initialCategory) ? [initialCategory] : []
   );
   const [attrs, setAttrs] = useState<string[]>([]);
-  const [maxPrice, setMaxPrice] = useState(200000);
+  const [maxPrice, setMaxPrice] = useState(priceCeiling);
   const [onlyNewOrLimited, setOnlyNewOrLimited] = useState(false);
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [sort, setSort] = useState('pop');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    setMaxPrice((prev) => (prev < priceCeiling ? priceCeiling : prev));
+  }, [priceCeiling]);
 
   useEffect(() => {
     setCats(initialCategory && brand.cats.includes(initialCategory) ? [initialCategory] : []);
@@ -119,8 +138,17 @@ export function BrandCatalogClient({
     else if (sort === 'desc') sorted.sort((a, b) => priceFrom(b) - priceFrom(a));
     else if (sort === 'rating') sorted.sort((a, b) => b.rating - a.rating);
     else if (sort === 'new')
-      sorted.sort((a, b) => Number(b.badge === 'Nouveau') - Number(a.badge === 'Nouveau'));
-    else sorted.sort((a, b) => b.reviews - a.reviews);
+      sorted.sort(
+        (a, b) =>
+          Number(!INITIAL_SEED_IDS.has(b.id)) - Number(!INITIAL_SEED_IDS.has(a.id)) ||
+          Number(b.badge === 'Nouveau') - Number(a.badge === 'Nouveau')
+      );
+    else
+      sorted.sort(
+        (a, b) =>
+          Number(!INITIAL_SEED_IDS.has(b.id)) - Number(!INITIAL_SEED_IDS.has(a.id)) ||
+          b.reviews - a.reviews
+      );
     return sorted;
   }, [products, cats, attrs, maxPrice, onlyNewOrLimited, onlyInStock, sort, attr]);
 
@@ -269,7 +297,7 @@ export function BrandCatalogClient({
             <input
               type="range"
               min={4000}
-              max={200000}
+              max={priceCeiling}
               step={2000}
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}
@@ -284,7 +312,7 @@ export function BrandCatalogClient({
               onClick={() => {
                 setCats([]);
                 setAttrs([]);
-                setMaxPrice(200000);
+                setMaxPrice(priceCeiling);
               }}
             >
               Réinitialiser les filtres
@@ -302,7 +330,7 @@ export function BrandCatalogClient({
             {mobileFiltersOpen ? 'Masquer les filtres' : 'Filtrer le catalogue'}
           </button>
 
-          {(cats.length > 0 || attrs.length > 0 || maxPrice < 200000) && (
+          {(cats.length > 0 || attrs.length > 0 || maxPrice < priceCeiling) && (
             <div className="active-filters">
               {cats.map((c) => (
                 <button
@@ -324,11 +352,11 @@ export function BrandCatalogClient({
                   {a} <X size={13} />
                 </button>
               ))}
-              {maxPrice < 200000 && (
+              {maxPrice < priceCeiling && (
                 <button
                   type="button"
                   className="active-filter-chip"
-                  onClick={() => setMaxPrice(200000)}
+                  onClick={() => setMaxPrice(priceCeiling)}
                 >
                   Max {formatFcfa(maxPrice)} <X size={13} />
                 </button>
@@ -362,7 +390,7 @@ export function BrandCatalogClient({
                   onClick={() => {
                     setCats([]);
                     setAttrs([]);
-                    setMaxPrice(200000);
+                    setMaxPrice(priceCeiling);
                   }}
                 >
                   Réinitialiser les filtres

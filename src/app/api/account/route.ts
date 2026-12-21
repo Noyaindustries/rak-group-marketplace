@@ -16,8 +16,10 @@ const DEFAULT_PREFERENCES: CustomerPreferences = {
   newsletterFrequency: 'launches',
 };
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  const db = readDb();
+  const db = await readDb();
   const cookieStore = await cookies();
   const session = getSessionFromCookies(cookieStore);
   const authUser = session ? db.authUsers.find((u) => u.id === session.uid) : undefined;
@@ -54,7 +56,7 @@ export async function PUT(request: NextRequest) {
       changePassword?: { currentPassword: string; newPassword: string };
     };
 
-    const result = mutateDb((db) => {
+    const result = await mutateDb((db) => {
       let createdVoucher: Promotion | undefined;
       let updatedUser: PublicAuthUser | null = null;
       let passwordUpdated = false;

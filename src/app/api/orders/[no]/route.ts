@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { LineFulfillmentStatus, OrderStatus } from '@/lib/types';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ no: string }> }
 ) {
   const { no } = await params;
-  const db = readDb();
+  const db = await readDb();
   const order = db.orders.find((o) => o.no === no);
   if (!order) {
     return NextResponse.json({ error: 'Commande introuvable' }, { status: 404 });
@@ -34,7 +37,7 @@ export async function PATCH(
   }
 
   const actor = extractActor(request);
-  const updated = mutateDb((db) => {
+  const updated = await mutateDb((db) => {
     const order = db.orders.find((o) => o.no === no);
     if (!order) return null;
 
@@ -110,4 +113,63 @@ export async function PATCH(
     return NextResponse.json({ error: 'Commande introuvable' }, { status: 404 });
   }
   return NextResponse.json({ order: updated });
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ no: string }> }
+) {
+  const session = verifySessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+  if (!session || session.role !== 'admin') {
+    return NextResponse.json({ error: 'Accès non autorisé' }, { status: 401 });
+  }
+
+  const { no } = await params;
+  const purge = request.nextUrl.searchParams.get('purge') === '1';
+  const actor = extractActor(request);
+
+  const deleted = await mutateDb((db) => {
+    const idx = db.orders.findIndex((o) => o.no === no);
+    if (idx === -1) return null;
+    const [removed] = db.orders.splice(idx, 1);
+
+    for (const item of removed.items) {
+      const product = db.products.find((p) => p.id === item.id);
+      if (product) {
+        product.stock += item.qty;
+        if (product.limited) {
+          product.limited.left = Math.min(product.limited.total, product.limited.left + item.qty);
+        }
+      }
+    }
+
+    const ptsPerFcfa = Math.max(1, db.storeSettings?.loyaltyFcfaPerPoint || 100);
+    const earnedPoints = Math.floor(removed.total / ptsPerFcfa);
+    db.loyaltyPoints = Math.max(0, db.loyaltyPoints - earnedPoints);
+
+    if (purge) {
+      db.stockMovements = db.stockMovements.filter(
+        (m) => m.reason !== `Commande ${removed.no}`
+      );
+      db.auditLogs = db.auditLogs.filter((l) => l.target !== removed.no);
+      db.customers = db.customers.filter(
+        (c) => c.notes !== `Créée automatiquement via commande ${removed.no}.`
+      );
+    } else {
+      appendAuditLog(db, {
+        ...actor,
+        module: 'orders',
+        action: 'Suppression commande',
+        target: removed.no,
+        details: `${removed.customerName} · ${removed.total} FCFA supprimée`,
+      });
+    }
+
+    return removed;
+  });
+
+  if (!deleted) {
+    return NextResponse.json({ error: 'Commande introuvable' }, { status: 404 });
+  }
+  return NextResponse.json({ deletedNo: deleted.no });
 }

@@ -92,13 +92,22 @@ export function fuzzyMatchText(query: string, haystack: string): boolean {
   });
 }
 
+const INITIAL_SEED_IDS = new Set([
+  'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  's1', 's2', 's3', 's4', 's5', 's6',
+  'p1', 'p2', 'p3', 'p4',
+]);
+
 export function scoreRelevance(
   product: Product,
   query: string,
   brandsMap?: Record<string, Brand>
 ): number {
   const nq = normalizeText(query);
-  if (!nq) return product.reviews;
+  if (!nq) {
+    return INITIAL_SEED_IDS.has(product.id) ? product.reviews : 10000 + product.reviews;
+  }
   const name = normalizeText(product.name);
   if (name === nq) return 1000;
   if (name.startsWith(nq)) return 700;

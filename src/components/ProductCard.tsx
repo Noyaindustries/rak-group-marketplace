@@ -34,6 +34,8 @@ export function ProductCard({ product }: { product: Product }) {
     addToCart({
       key: `${product.id}|${label}`,
       id: product.id,
+      name: product.name,
+      brand: product.brand,
       label,
       price: unitPrice(product, sel),
       qty: 1,

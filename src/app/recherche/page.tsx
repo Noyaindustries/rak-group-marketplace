@@ -9,7 +9,7 @@ export default async function RecherchePage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q = '' } = await searchParams;
-  const db = readDb();
+  const db = await readDb();
 
   return <SearchCatalogClient products={db.products} initialQuery={q} />;
 }

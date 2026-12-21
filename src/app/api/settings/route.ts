@@ -4,8 +4,10 @@ import { sanitizePaymentMethods } from '@/lib/payments';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { StoreSettings } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({ settings: db.storeSettings });
 }
 
@@ -66,7 +68,7 @@ export async function PUT(request: NextRequest) {
     sanitized.paymentMethods = sanitizePaymentMethods(body.paymentMethods);
   }
 
-  const settings = mutateDb((db) => {
+  const settings = await mutateDb((db) => {
     db.storeSettings = {
       ...db.storeSettings,
       ...sanitized,

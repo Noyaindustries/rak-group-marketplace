@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 import { getSessionFromCookies, toPublicUser } from '@/lib/auth';
 import { readDb } from '@/lib/store';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   const cookieStore = await cookies();
   const session = getSessionFromCookies(cookieStore);
@@ -10,7 +12,7 @@ export async function GET() {
     return NextResponse.json({ user: null });
   }
 
-  const db = readDb();
+  const db = await readDb();
   const user = db.authUsers.find((u) => u.id === session.uid);
   if (!user) {
     return NextResponse.json({ user: null });

@@ -45,7 +45,16 @@ export interface UploadedImageAsset {
 }
 
 export function isBlobConfigured(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN && process.env.BLOB_READ_WRITE_TOKEN.trim());
+  const hasToken = Boolean(
+    process.env.BLOB_READ_WRITE_TOKEN && process.env.BLOB_READ_WRITE_TOKEN.trim()
+  );
+  const hasOidc = Boolean(
+    process.env.BLOB_STORE_ID &&
+      process.env.BLOB_STORE_ID.trim() &&
+      process.env.VERCEL_OIDC_TOKEN &&
+      process.env.VERCEL_OIDC_TOKEN.trim()
+  );
+  return hasToken || hasOidc;
 }
 
 export function getLocalUploadsRoot(): string {
@@ -131,8 +140,10 @@ export async function uploadImageAsset({
   }
 
   const safeName = sanitizeFileName(filename, contentType);
+  const forceBlobOnVercel =
+    process.env.VERCEL === '1' && !process.env.RAK_UPLOADS_DIR && isBlobConfigured();
   const useBlob =
-    target === 'blob' || (target !== 'local' && isBlobConfigured());
+    forceBlobOnVercel || target === 'blob' || (target !== 'local' && isBlobConfigured());
 
   if (useBlob) {
     if (!isBlobConfigured()) {

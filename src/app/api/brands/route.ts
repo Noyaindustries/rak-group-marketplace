@@ -71,10 +71,12 @@ function normalizeCommits(
   ];
 }
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const activeOnly = searchParams.get('active') === '1';
-  const db = readDb();
+  const db = await readDb();
   const list = sortBrands(db.brands).filter((b) => !activeOnly || b.active !== false);
   return NextResponse.json({ brands: list });
 }
@@ -99,7 +101,7 @@ export async function POST(request: NextRequest) {
     }
 
     const actor = extractActor(request);
-    const result = mutateDb((db) => {
+    const result = await mutateDb((db) => {
       if (
         db.brands.some(
           (b) => b.id === desiredSlug || b.name.toLowerCase() === name.toLowerCase()
@@ -215,7 +217,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const actor = extractActor(request);
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const idx = db.brands.findIndex((b) => b.id === id);
       if (idx === -1) return null;
 
@@ -312,7 +314,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   const actor = extractActor(request);
-  const outcome = mutateDb((db) => {
+  const outcome = await mutateDb((db) => {
     if (db.brands.length <= 1) {
       return { error: 'Au moins une marque doit rester active dans la boutique.', status: 400 };
     }

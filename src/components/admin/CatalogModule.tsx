@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   CheckSquare,
   Cloud,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
+import { useMarketplace } from '@/components/MarketplaceContext';
 import { BRANDS } from '@/data/seed';
 import { downloadCsv, parseCatalogCsv, toCsv } from '@/lib/admin-helpers';
 import { getBrandOrFallback, sortBrands } from '@/lib/brands';
@@ -259,6 +261,8 @@ export function CatalogModule({
   clearFocusTarget,
   notify,
 }: AdminContextProps) {
+  const router = useRouter();
+  const { syncProducts } = useMarketplace();
   const [localBrand, setLocalBrand] = useState<BrandId | 'all'>('all');
   const [pimTab, setPimTab] = useState<'products' | 'categories'>('products');
   const [catFilter, setCatFilter] = useState<string>('all');
@@ -360,6 +364,8 @@ export function CatalogModule({
     });
     if (res.ok) {
       await refreshDb();
+      await syncProducts();
+      router.refresh();
       notify(catDraft.id ? `Catégorie « ${catDraft.name} » mise à jour.` : `Catégorie « ${catDraft.name} » créée.`);
       setCatDraft(null);
     } else {
@@ -374,6 +380,8 @@ export function CatalogModule({
     });
     if (res.ok) {
       await refreshDb();
+      await syncProducts();
+      router.refresh();
       notify(`Catégorie « ${name} » supprimée.`);
     }
   }
@@ -541,6 +549,8 @@ export function CatalogModule({
 
     if (res.ok) {
       await refreshDb();
+      await syncProducts();
+      router.refresh();
       notify(draft.id ? `Produit « ${draft.name} » mis à jour.` : `Produit « ${draft.name} » créé.`);
       setDraft(null);
     } else {
@@ -553,6 +563,8 @@ export function CatalogModule({
     if (res.ok) {
       setSelectedIds((prev) => prev.filter((x) => x !== id));
       await refreshDb();
+      await syncProducts();
+      router.refresh();
       notify(`Produit « ${name} » supprimé.`);
     }
   }
@@ -571,6 +583,8 @@ export function CatalogModule({
     if (res.ok) {
       setSelectedIds([]);
       await refreshDb();
+      await syncProducts();
+      router.refresh();
       notify('+10 unités ajoutées à la sélection.');
     }
   }
@@ -591,6 +605,8 @@ export function CatalogModule({
     if (res.ok) {
       const data = await res.json();
       await refreshDb();
+      await syncProducts();
+      router.refresh();
       setCsvModalOpen(false);
       setCsvText('');
       notify(`${data.importedCount} produit(s) importé(s) avec succès.`);

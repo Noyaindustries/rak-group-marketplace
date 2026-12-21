@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { FlashSale, Promotion } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({ promotions: db.promotions, flashSales: db.flashSales });
 }
 
@@ -21,7 +23,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Nom et remise % requis' }, { status: 400 });
     }
     const flashName = f.name.trim();
-    const created = mutateDb((db) => {
+    const created = await mutateDb((db) => {
       const flash: FlashSale = {
         id: `flash-${Date.now().toString(36)}`,
         name: flashName,
@@ -50,7 +52,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Code et libellé requis' }, { status: 400 });
   }
 
-  const created = mutateDb((db) => {
+  const created = await mutateDb((db) => {
     const promo: Promotion = {
       id: `promo-${Date.now().toString(36)}`,
       code: p.code!.trim().toUpperCase(),
@@ -93,7 +95,7 @@ export async function PATCH(request: NextRequest) {
   const actor = extractActor(request);
 
   if (body.kind === 'flash') {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const idx = db.flashSales.findIndex((f) => f.id === body.id);
       if (idx === -1) return null;
       db.flashSales[idx] = { ...db.flashSales[idx], ...(body.patch as Partial<FlashSale>) };
@@ -110,7 +112,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ flashSale: updated });
   }
 
-  const updated = mutateDb((db) => {
+  const updated = await mutateDb((db) => {
     const idx = db.promotions.findIndex((p) => p.id === body.id);
     if (idx === -1) return null;
     db.promotions[idx] = { ...db.promotions[idx], ...(body.patch as Partial<Promotion>) };
@@ -134,7 +136,7 @@ export async function DELETE(request: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id requis' }, { status: 400 });
 
   const actor = extractActor(request);
-  const removed = mutateDb((db) => {
+  const removed = await mutateDb((db) => {
     if (kind === 'flash') {
       const idx = db.flashSales.findIndex((f) => f.id === id);
       if (idx === -1) return null;

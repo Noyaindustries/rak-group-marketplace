@@ -107,7 +107,10 @@ export function variantLabel(product: Product, sel: VariantSelection): string {
     const o2 = product.opt2.values[Math.min(sel.o2, product.opt2.values.length - 1)];
     return `${inches}" (${cm} cm) · ${o2}`;
   }
-  return `Pointure ${sel.size ?? product.sizes?.[0] ?? 38}`;
+  if (product.sizes?.length) {
+    return `Pointure ${sel.size ?? product.sizes[0]}`;
+  }
+  return product.sub || product.cat || 'Standard';
 }
 
 export function defaultSelection(product: Product, preferredSize = 38): VariantSelection {

@@ -1248,13 +1248,27 @@ function BrandMegaContent({
   onOpenAdvice: () => void;
 }) {
   const brandId = brand.id;
+  const seedIds = new Set([
+    'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    's1', 's2', 's3', 's4', 's5', 's6',
+    'p1', 'p2', 'p3', 'p4',
+  ]);
+  const newlyAddedForBrand = products.filter(
+    (p) => p.brand === brandId && p.active !== false && !seedIds.has(p.id)
+  );
   const presetIds = FEATURED_BY_BRAND[brandId] ?? [];
   const presetFeatured = presetIds
     .map((id) => byId.get(id))
-    .filter((p): p is Product => Boolean(p));
+    .filter((p): p is Product => Boolean(p && p.active !== false));
+  const combined: Product[] = [];
+  for (const p of [...newlyAddedForBrand, ...presetFeatured]) {
+    if (!combined.some((x) => x.id === p.id)) combined.push(p);
+    if (combined.length >= 2) break;
+  }
   const featured =
-    presetFeatured.length > 0
-      ? presetFeatured
+    combined.length > 0
+      ? combined
       : products.filter((p) => p.brand === brandId && p.active !== false).slice(0, 2);
 
   return (

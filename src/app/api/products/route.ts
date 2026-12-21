@@ -10,12 +10,14 @@ function normalize(str: string): string {
     .toLowerCase();
 }
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const brand = searchParams.get('brand') as BrandId | null;
   const q = searchParams.get('q')?.trim() ?? '';
 
-  const db = readDb();
+  const db = await readDb();
   let list = db.products;
 
   if (brand) {
@@ -40,7 +42,7 @@ export async function POST(request: NextRequest) {
   }
 
   const actor = extractActor(request);
-  const created = mutateDb((db) => {
+  const created = await mutateDb((db) => {
     const existingCount = db.products.filter((p) => p.brand === body.brand).length;
     const brandRecord = db.brands.find((b) => b.id === body.brand);
     const product = buildNewProduct(body, existingCount, brandRecord);

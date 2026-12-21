@@ -122,6 +122,8 @@ export interface CartItem {
   label: string;
   price: number;
   qty: number;
+  name?: string;
+  brand?: BrandId;
 }
 
 export type ShippingId = 'domicile' | 'express' | 'relais' | 'boutique';

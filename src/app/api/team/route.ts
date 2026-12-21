@@ -3,8 +3,10 @@ import { hashPassword } from '@/lib/auth';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { AdminRole, StaffUser } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({ staffUsers: db.staffUsers, auditLogs: db.auditLogs });
 }
 
@@ -22,7 +24,7 @@ export async function POST(request: NextRequest) {
   }
   const actor = extractActor(request);
 
-  const created = mutateDb((db) => {
+  const created = await mutateDb((db) => {
     const email = body.email!.trim().toLowerCase();
     const fullName = body.name!.trim();
     const user: StaffUser = {
@@ -77,7 +79,7 @@ export async function PATCH(request: NextRequest) {
   }
   const actor = extractActor(request);
 
-  const updated = mutateDb((db) => {
+  const updated = await mutateDb((db) => {
     const idx = db.staffUsers.findIndex((u) => u.id === body.id);
     if (idx === -1) return null;
     db.staffUsers[idx] = { ...db.staffUsers[idx], ...body.patch };
@@ -101,7 +103,7 @@ export async function DELETE(request: NextRequest) {
   if (!id) return NextResponse.json({ error: 'id requis' }, { status: 400 });
 
   const actor = extractActor(request);
-  const removed = mutateDb((db) => {
+  const removed = await mutateDb((db) => {
     const idx = db.staffUsers.findIndex((u) => u.id === id);
     if (idx === -1) return null;
     const [item] = db.staffUsers.splice(idx, 1);

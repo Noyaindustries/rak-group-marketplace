@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { CrmCustomer } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({ customers: db.customers });
 }
 
@@ -14,7 +16,7 @@ export async function POST(request: NextRequest) {
   }
   const actor = extractActor(request);
 
-  const created = mutateDb((db) => {
+  const created = await mutateDb((db) => {
     const customer: CrmCustomer = {
       id: `cust-${Date.now().toString(36)}`,
       fullName: body.fullName!.trim(),
@@ -61,7 +63,7 @@ export async function PATCH(request: NextRequest) {
   }
   const actor = extractActor(request);
 
-  const updated = mutateDb((db) => {
+  const updated = await mutateDb((db) => {
     const idx = db.customers.findIndex((c) => c.id === body.id);
     if (idx === -1) return null;
     const current = db.customers[idx];

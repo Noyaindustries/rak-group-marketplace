@@ -190,6 +190,8 @@ export function ProductDetailClient({
     addToCart({
       key: `${product.id}|${label}`,
       id: product.id,
+      name: product.name,
+      brand: product.brand,
       label,
       price: currentPrice,
       qty: Math.min(qty, maxLimitedQty),
@@ -571,6 +573,33 @@ export function ProductDetailClient({
               </div>
             </>
           )}
+
+          {product.brand !== 'essence' &&
+            product.brand !== 'hair' &&
+            product.brand !== 'sandale' &&
+            product.brand !== 'epices' &&
+            product.variants &&
+            product.variants.length > 0 && (
+              <>
+                <div className="opt-label">
+                  <span>{product.variants.length > 1 ? 'Options / Formats' : 'Format'}</span>
+                  <span className="muted">{product.variants[sel.v]?.l}</span>
+                </div>
+                <div className="opts">
+                  {product.variants.map((v, i) => (
+                    <button
+                      key={v.l}
+                      type="button"
+                      className={`opt ${sel.v === i ? 'active' : ''}`}
+                      onClick={() => setSel((prev) => ({ ...prev, v: i }))}
+                    >
+                      {v.l}
+                      <small>{formatFcfa(v.p)}</small>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
 
           {restockTarget && (
             <form className="pdp-restock-box" onSubmit={submitRestockAlert}>

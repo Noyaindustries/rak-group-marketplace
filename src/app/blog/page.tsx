@@ -3,8 +3,8 @@ import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
-export default function BlogPage() {
-  const db = readDb();
+export default async function BlogPage() {
+  const db = await readDb();
   const published = db.blogPosts.filter((p) => p.status === 'Publié');
   return <BlogClient posts={published} products={db.products} />;
 }

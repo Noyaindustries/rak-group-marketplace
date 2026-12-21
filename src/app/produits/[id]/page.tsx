@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { ProductDetailClient } from '@/components/ProductDetailClient';
-import { BRANDS, BRAND_ORDER } from '@/data/seed';
+import { getActiveBrands, getBrandOrFallback } from '@/lib/brands';
 import { priceFrom } from '@/lib/pricing';
 import { readDb } from '@/lib/store';
 
@@ -12,13 +12,16 @@ export default async function ProductPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const db = readDb();
+  const db = await readDb();
   const product = db.products.find((p) => p.id === id);
   if (!product) notFound();
 
-  const complements = BRAND_ORDER.filter((b) => b !== product.brand).flatMap((b) =>
-    db.products.filter((p) => p.brand === b).slice(0, 2)
-  );
+  const productBrand = getBrandOrFallback(product.brand, db.brands);
+  const complements = getActiveBrands(db.brands)
+    .filter((b) => b.id !== product.brand)
+    .flatMap((b) =>
+      db.products.filter((p) => p.brand === b.id && p.active !== false).slice(0, 2)
+    );
   const reviews = db.reviews.filter(
     (r) => r.productId === product.id && r.status === 'Approuvé'
   );
@@ -30,7 +33,7 @@ export default async function ProductPage({
     description: product.desc,
     brand: {
       '@type': 'Brand',
-      name: BRANDS[product.brand].name,
+      name: productBrand.name,
     },
     sku: product.sku ?? product.id,
     offers: {

@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminPage() {
   const cookieStore = await cookies();
   const session = getSessionFromCookies(cookieStore);
-  const db = readDb();
+  const db = await readDb();
 
   const validAdmin =
     session &&

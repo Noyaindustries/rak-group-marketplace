@@ -1,12 +1,12 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { getBrandOrFallback } from '@/lib/brands';
-import { formatFcfa } from '@/lib/pricing';
+import { formatFcfa, priceFrom } from '@/lib/pricing';
 import { filterAndSortMarketplaceProducts, type MarketplaceSort } from '@/lib/search';
 import type { BrandId, Product } from '@/lib/types';
 
@@ -18,6 +18,14 @@ export function SearchCatalogClient({
   initialQuery?: string;
 }) {
   const { brands: availableBrands, brandMap } = useMarketplace();
+  const priceCeiling = useMemo(
+    () =>
+      Math.max(
+        200000,
+        ...products.map((p) => Math.ceil(priceFrom(p) / 5000) * 5000)
+      ),
+    [products]
+  );
   const [q, setQ] = useState(initialQuery);
   const [brands, setBrands] = useState<BrandId[]>([]);
   const [onlyNew, setOnlyNew] = useState(false);
@@ -25,10 +33,14 @@ export function SearchCatalogClient({
   const [onlyPromo, setOnlyPromo] = useState(false);
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [onlyGifts, setOnlyGifts] = useState(false);
-  const [maxPrice, setMaxPrice] = useState(200000);
+  const [maxPrice, setMaxPrice] = useState(priceCeiling);
   const [sort, setSort] = useState<MarketplaceSort>('relevance');
   const [groupByBrand, setGroupByBrand] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    setMaxPrice((prev) => (prev < priceCeiling ? priceCeiling : prev));
+  }, [priceCeiling]);
 
   function toggleBrand(b: BrandId) {
     setBrands((prev) => (prev.includes(b) ? prev.filter((x) => x !== b) : [...prev, b]));
@@ -42,7 +54,7 @@ export function SearchCatalogClient({
     setOnlyPromo(false);
     setOnlyInStock(false);
     setOnlyGifts(false);
-    setMaxPrice(200000);
+    setMaxPrice(priceCeiling);
     setSort('relevance');
   }
 
@@ -74,7 +86,7 @@ export function SearchCatalogClient({
     onlyPromo ||
     onlyInStock ||
     onlyGifts ||
-    maxPrice < 200000;
+    maxPrice < priceCeiling;
 
   return (
     <div className="container" style={{ paddingBottom: 70 }}>
@@ -164,7 +176,7 @@ export function SearchCatalogClient({
             <input
               type="range"
               min={10000}
-              max={200000}
+              max={priceCeiling}
               step={5000}
               value={maxPrice}
               onChange={(e) => setMaxPrice(Number(e.target.value))}

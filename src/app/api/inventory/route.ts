@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
   const actor = extractActor(request);
 
   if (body.action === 'adjust' && body.productId) {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const product = db.products.find((p) => p.id === body.productId);
       if (!product) return null;
       const previousStock = product.stock;
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
 
   if (body.action === 'bulk_restock' && Array.isArray(body.productIds) && body.productIds.length > 0) {
     const delta = Math.max(1, Math.round(body.delta ?? 10));
-    const result = mutateDb((db) => {
+    const result = await mutateDb((db) => {
       const updatedProducts = [];
       for (const pid of body.productIds!) {
         const product = db.products.find((p) => p.id === pid);
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'toggle_size_out' && body.productId && typeof body.size === 'number') {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const product = db.products.find((p) => p.id === body.productId);
       if (!product) return null;
       const currentOut = product.out ?? [];
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'toggle_preorder' && body.productId) {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const product = db.products.find((p) => p.id === body.productId);
       if (!product) return null;
       product.preorder = Boolean(body.preorder);
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'notify_alert' && body.alertId) {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const alert = db.stockAlerts.find((a) => a.id === body.alertId);
       if (!alert) return null;
       alert.notified = true;
@@ -162,7 +162,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.action === 'add_alert' && body.productId && body.email) {
-    const created = mutateDb((db) => {
+    const created = await mutateDb((db) => {
       const product = db.products.find((p) => p.id === body.productId);
       if (!product) return null;
       const alert = {

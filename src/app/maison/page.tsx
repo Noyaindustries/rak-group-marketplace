@@ -30,8 +30,8 @@ const BOUTIQUES = [
   },
 ];
 
-export default function MaisonPage() {
-  const db = readDb();
+export default async function MaisonPage() {
+  const db = await readDb();
   const branding = resolveBrandIdentity(db.storeSettings);
   const activeBrands = getActiveBrands(db.brands);
   const lookPct = Math.round(db.storeSettings.lookDiscountRate * 100);

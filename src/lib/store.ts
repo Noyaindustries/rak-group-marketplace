@@ -1,10 +1,16 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { del, get, list, put } from '@vercel/blob';
+import { revalidatePath } from 'next/cache';
 import { DEFAULT_STORE_SETTINGS, INITIAL_DB } from '@/data/seed';
 import { deriveBrandPalette } from './brands';
 import { DEFAULT_PAYMENT_METHODS, sanitizePaymentMethods } from './payments';
+import { isBlobConfigured } from './storage';
 import type { AdminRole, AuditLog, Brand, StoreDb, StoreSettings } from './types';
+
+export type StoreBackend = 'vercel-blob' | 'local-fs' | 'ephemeral-tmp';
 
 function resolveDataDir(): string {
   if (process.env.RAK_DATA_DIR) {
@@ -16,8 +22,44 @@ function resolveDataDir(): string {
   return path.join(process.cwd(), 'data');
 }
 
-const DATA_DIR = resolveDataDir();
-const DB_PATH = path.join(DATA_DIR, 'db.json');
+function resolveDbPath(): { dataDir: string; dbPath: string } {
+  const dataDir = resolveDataDir();
+  return { dataDir, dbPath: path.join(dataDir, 'db.json') };
+}
+
+export function getStoreBackend(): StoreBackend {
+  if (
+    !process.env.RAK_DATA_DIR &&
+    isBlobConfigured() &&
+    (process.env.VERCEL === '1' || process.env.RAK_STORE_BACKEND === 'blob')
+  ) {
+    return 'vercel-blob';
+  }
+  if (process.env.VERCEL === '1' && !process.env.RAK_DATA_DIR) {
+    return 'ephemeral-tmp';
+  }
+  return 'local-fs';
+}
+
+function getBlobDbPrefix(): string {
+  const secret =
+    process.env.RAK_BLOB_DB_KEY?.trim() ||
+    process.env.BLOB_READ_WRITE_TOKEN?.trim() ||
+    process.env.BLOB_STORE_ID?.trim() ||
+    'rak-group-fallback-blob-key';
+  const digest = crypto
+    .createHmac('sha256', secret)
+    .update('rak-group-store-db-v1')
+    .digest('hex');
+  return `_rak_internal_state/${digest}/db-`;
+}
+
+let blobMemCache: { url: string; rawJson: string } | null = null;
+let mutationChain: Promise<unknown> = Promise.resolve();
+
+export function resetBlobMemoryCache(): void {
+  blobMemCache = null;
+}
 
 function cloneSeed(): StoreDb {
   return JSON.parse(JSON.stringify(INITIAL_DB)) as StoreDb;
@@ -154,18 +196,27 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
   };
 }
 
-export function readDb(): StoreDb {
+function invalidateNextCache(): void {
   try {
-    if (!fs.existsSync(DB_PATH)) {
+    revalidatePath('/', 'layout');
+  } catch {
+    // Not inside a Next.js request context (e.g. unit tests / build)
+  }
+}
+
+function readFsDb(): StoreDb {
+  const { dbPath } = resolveDbPath();
+  try {
+    if (!fs.existsSync(dbPath)) {
       const initial = cloneSeed();
       try {
-        writeDb(initial);
+        writeFsDb(initial);
       } catch {
         // read-only environment fallback
       }
       return initial;
     }
-    const raw = fs.readFileSync(DB_PATH, 'utf8');
+    const raw = fs.readFileSync(dbPath, 'utf8');
     const parsed = JSON.parse(raw) as Partial<StoreDb>;
     return hydrateDb(parsed);
   } catch {
@@ -173,14 +224,15 @@ export function readDb(): StoreDb {
   }
 }
 
-export function writeDb(db: StoreDb): void {
+function writeFsDb(db: StoreDb): void {
+  const { dataDir, dbPath } = resolveDbPath();
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
     }
-    const tmpPath = `${DB_PATH}.tmp`;
+    const tmpPath = `${dbPath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
-    fs.renameSync(tmpPath, DB_PATH);
+    fs.renameSync(tmpPath, dbPath);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException)?.code;
     if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
@@ -193,11 +245,157 @@ export function writeDb(db: StoreDb): void {
   }
 }
 
-export function mutateDb<T>(fn: (db: StoreDb) => T): T {
-  const db = readDb();
-  const result = fn(db);
-  writeDb(db);
-  return result;
+interface ListedBlobEntry {
+  url: string;
+  pathname: string;
+  uploadedAt?: Date;
+}
+
+async function listBlobSnapshots(): Promise<ListedBlobEntry[]> {
+  const prefix = getBlobDbPrefix();
+  const all: ListedBlobEntry[] = [];
+  let cursor: string | undefined;
+
+  do {
+    const page = await list({ prefix, limit: 100, cursor });
+    all.push(...page.blobs);
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+
+  return all.sort((a, b) => {
+    const cmp = b.pathname.localeCompare(a.pathname);
+    if (cmp !== 0) return cmp;
+    const at = a.uploadedAt ? new Date(a.uploadedAt).getTime() : 0;
+    const bt = b.uploadedAt ? new Date(b.uploadedAt).getTime() : 0;
+    return bt - at;
+  });
+}
+
+async function writeBlobDb(
+  db: StoreDb,
+  existingSnapshots?: ListedBlobEntry[]
+): Promise<void> {
+  const prefix = getBlobDbPrefix();
+  const rev = `${String(Date.now()).padStart(15, '0')}-${crypto.randomBytes(4).toString('hex')}`;
+  const pathname = `${prefix}${rev}.json`;
+  const rawJson = JSON.stringify(db);
+
+  const uploaded = await put(pathname, rawJson, {
+    access: 'public',
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: 'application/json',
+    cacheControlMaxAge: 60,
+  });
+
+  blobMemCache = { url: uploaded.url, rawJson };
+
+  try {
+    const snapshots = existingSnapshots ?? (await listBlobSnapshots());
+    // Keep the newly written blob plus the immediately previous snapshot so in-flight readers never hit 404
+    const staleUrls = snapshots
+      .filter((b) => b.url !== uploaded.url)
+      .slice(1)
+      .map((b) => b.url);
+    if (staleUrls.length > 0) {
+      await del(staleUrls);
+    }
+  } catch {
+    // Non-fatal cleanup error
+  }
+}
+
+async function readBlobDbWithSnapshots(): Promise<{
+  db: StoreDb;
+  snapshots: ListedBlobEntry[];
+}> {
+  const snapshots = await listBlobSnapshots();
+  if (snapshots.length === 0) {
+    const initial = cloneSeed();
+    await writeBlobDb(initial, []);
+    return { db: initial, snapshots: [] };
+  }
+
+  const latest = snapshots[0];
+  if (blobMemCache && blobMemCache.url === latest.url) {
+    const parsed = JSON.parse(blobMemCache.rawJson) as Partial<StoreDb>;
+    return { db: hydrateDb(parsed), snapshots };
+  }
+
+  let rawJson: string | null = null;
+  const result = await get(latest.url, { access: 'public' });
+  if (result && result.statusCode === 200 && result.stream) {
+    rawJson = await new Response(result.stream).text();
+  }
+
+  if (!rawJson) {
+    const response = await fetch(latest.url, { cache: 'no-store' });
+    if (response.ok) {
+      rawJson = await response.text();
+    }
+  }
+
+  if (!rawJson) {
+    const initial = cloneSeed();
+    return { db: initial, snapshots };
+  }
+
+  blobMemCache = { url: latest.url, rawJson };
+  const parsed = JSON.parse(rawJson) as Partial<StoreDb>;
+  return { db: hydrateDb(parsed), snapshots };
+}
+
+export async function readDb(): Promise<StoreDb> {
+  if (getStoreBackend() === 'vercel-blob') {
+    try {
+      const { db } = await readBlobDbWithSnapshots();
+      return db;
+    } catch {
+      if (blobMemCache) {
+        try {
+          return hydrateDb(JSON.parse(blobMemCache.rawJson) as Partial<StoreDb>);
+        } catch {
+          // fall through to seed
+        }
+      }
+      return cloneSeed();
+    }
+  }
+  return readFsDb();
+}
+
+export async function writeDb(db: StoreDb): Promise<void> {
+  if (getStoreBackend() === 'vercel-blob') {
+    await writeBlobDb(db);
+  } else {
+    writeFsDb(db);
+  }
+  invalidateNextCache();
+}
+
+export function mutateDb<T>(fn: (db: StoreDb) => T | Promise<T>): Promise<T> {
+  const run = async (): Promise<T> => {
+    if (getStoreBackend() === 'vercel-blob') {
+      const { db, snapshots } = await readBlobDbWithSnapshots();
+      const result = await fn(db);
+      await writeBlobDb(db, snapshots);
+      invalidateNextCache();
+      return result;
+    }
+
+    const db = readFsDb();
+    const result = await fn(db);
+    writeFsDb(db);
+    invalidateNextCache();
+    return result;
+  };
+
+  const next = mutationChain.then(run, run);
+  mutationChain = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
 }
 
 export function appendAuditLog(

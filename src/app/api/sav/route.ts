@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { SavTicket, SavTicketStatus } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({ tickets: db.savTickets });
 }
 
@@ -13,7 +15,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Champs obligatoires manquants' }, { status: 400 });
   }
 
-  const ticket = mutateDb((db) => {
+  const ticket = await mutateDb((db) => {
     const order = db.orders.find((o) => o.no === body.orderNo);
     const matchedItem = order?.items.find((i) =>
       body.itemName!.toLowerCase().includes(i.name.toLowerCase())
@@ -69,7 +71,7 @@ export async function PATCH(request: NextRequest) {
   }
   const actor = extractActor(request);
 
-  const updated = mutateDb((db) => {
+  const updated = await mutateDb((db) => {
     const ticket = db.savTickets.find((t) => t.id === body.id);
     if (!ticket) return null;
 

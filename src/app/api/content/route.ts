@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { BlogPost, BrandBanner, BrandId, CuratedLook, ProductReview } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
-  const db = readDb();
+  const db = await readDb();
   return NextResponse.json({
     looks: db.looks,
     blogPosts: db.blogPosts,
@@ -25,7 +27,7 @@ export async function POST(request: NextRequest) {
     if (!l.name || !l.hairId || !l.essenceId || !l.sandaleId) {
       return NextResponse.json({ error: 'Nom et 3 produits obligatoires' }, { status: 400 });
     }
-    const created = mutateDb((db) => {
+    const created = await mutateDb((db) => {
       const slug = (l.slug || l.name!)
         .toLowerCase()
         .normalize('NFD')
@@ -61,7 +63,7 @@ export async function POST(request: NextRequest) {
     if (!p.title) {
       return NextResponse.json({ error: 'Titre obligatoire' }, { status: 400 });
     }
-    const created = mutateDb((db) => {
+    const created = await mutateDb((db) => {
       const slug = (p.slug || p.title!)
         .toLowerCase()
         .normalize('NFD')
@@ -106,7 +108,7 @@ export async function PATCH(request: NextRequest) {
   const actor = extractActor(request);
 
   if (body.resource === 'look' && body.id && body.patch) {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const idx = db.looks.findIndex((l) => l.id === body.id);
       if (idx === -1) return null;
       db.looks[idx] = { ...db.looks[idx], ...body.patch };
@@ -124,7 +126,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (body.resource === 'blog' && body.id && body.patch) {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const idx = db.blogPosts.findIndex((p) => p.id === body.id);
       if (idx === -1) return null;
       db.blogPosts[idx] = { ...db.blogPosts[idx], ...body.patch };
@@ -142,7 +144,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (body.resource === 'banner' && body.brand && body.patch) {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const idx = db.brandBanners.findIndex((b) => b.brand === body.brand);
       if (idx === -1) return null;
       db.brandBanners[idx] = { ...db.brandBanners[idx], ...body.patch };
@@ -160,7 +162,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (body.resource === 'review' && body.id && body.patch) {
-    const updated = mutateDb((db) => {
+    const updated = await mutateDb((db) => {
       const idx = db.reviews.findIndex((r) => r.id === body.id);
       if (idx === -1) return null;
       db.reviews[idx] = { ...db.reviews[idx], ...body.patch };
@@ -187,7 +189,7 @@ export async function DELETE(request: NextRequest) {
   if (!id || !resource) return NextResponse.json({ error: 'Paramètres manquants' }, { status: 400 });
 
   const actor = extractActor(request);
-  const removed = mutateDb((db) => {
+  const removed = await mutateDb((db) => {
     if (resource === 'look') {
       const idx = db.looks.findIndex((l) => l.id === id);
       if (idx === -1) return null;

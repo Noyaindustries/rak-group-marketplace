@@ -153,6 +153,8 @@ export function InteractiveRitualBuilder({
         {
           key: `${entry.product.id}|${label}`,
           id: entry.product.id,
+          name: entry.product.name,
+          brand: entry.product.brand,
           label,
           price,
           qty: 1,

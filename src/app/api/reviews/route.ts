@@ -2,11 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { mutateDb, readDb } from '@/lib/store';
 import type { ProductReview } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const productId = searchParams.get('productId');
 
-  const db = readDb();
+  const db = await readDb();
   const reviews = db.reviews.filter(
     (r) => r.status === 'Approuvé' && (!productId || r.productId === productId)
   );
@@ -28,7 +30,7 @@ export async function POST(request: NextRequest) {
 
   const rating = Math.max(1, Math.min(5, Math.round(Number(body.rating ?? 5))));
 
-  const result = mutateDb((db) => {
+  const result = await mutateDb((db) => {
     const product = db.products.find((p) => p.id === body.productId);
     if (!product) return null;
 
