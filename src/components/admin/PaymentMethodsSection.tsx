@@ -162,7 +162,7 @@ export function PaymentMethodsSection({
   async function handleRestoreDefaults() {
     await onUpdateMethods(
       DEFAULT_PAYMENT_METHODS.map((m) => ({ ...m })),
-      'Les 8 moyens de paiement par défaut ont été restaurés.'
+      `Les ${DEFAULT_PAYMENT_METHODS.length} moyens de paiement par défaut ont été restaurés.`
     );
   }
 
@@ -264,7 +264,7 @@ export function PaymentMethodsSection({
             onClick={() => void handleRestoreDefaults()}
             disabled={saving}
           >
-            <RotateCcw size={13} /> Restaurer les 8 par défaut
+            <RotateCcw size={13} /> Restaurer par défaut ({DEFAULT_PAYMENT_METHODS.length})
           </button>
           <button
             type="button"

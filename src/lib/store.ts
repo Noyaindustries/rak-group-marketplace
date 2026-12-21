@@ -108,6 +108,18 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
       : seed.brands;
 
   const rawSettings: Partial<StoreSettings> = rawDb.storeSettings ?? {};
+  const sanitizedPaymentMethods = Array.isArray(rawSettings.paymentMethods)
+    ? sanitizePaymentMethods(rawSettings.paymentMethods)
+    : DEFAULT_PAYMENT_METHODS.map((m) => ({ ...m }));
+  if (
+    !rawSettings.codSeeded &&
+    !sanitizedPaymentMethods.some((m) => m.id === 'cash-delivery' || m.category === 'cash')
+  ) {
+    const defaultCod = DEFAULT_PAYMENT_METHODS.find((m) => m.id === 'cash-delivery');
+    if (defaultCod) {
+      sanitizedPaymentMethods.push({ ...defaultCod });
+    }
+  }
   const mergedSettings: StoreSettings = {
     ...DEFAULT_STORE_SETTINGS,
     ...rawSettings,
@@ -142,9 +154,18 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
         'Livraison offerte dès 40 000 FCFA · −10 % sur votre look complet (3 univers)'
         ? rawSettings.announcementBar
         : DEFAULT_STORE_SETTINGS.announcementBar,
-    paymentMethods: Array.isArray(rawSettings.paymentMethods)
-      ? sanitizePaymentMethods(rawSettings.paymentMethods)
-      : DEFAULT_PAYMENT_METHODS.map((m) => ({ ...m })),
+    codEnabled:
+      typeof rawSettings.codEnabled === 'boolean' ? rawSettings.codEnabled : true,
+    codFee:
+      typeof rawSettings.codFee === 'number' && Number.isFinite(rawSettings.codFee)
+        ? Math.max(0, Math.round(rawSettings.codFee))
+        : 0,
+    codMaxAmount:
+      typeof rawSettings.codMaxAmount === 'number' && Number.isFinite(rawSettings.codMaxAmount)
+        ? Math.max(0, Math.round(rawSettings.codMaxAmount))
+        : 0,
+    codSeeded: true,
+    paymentMethods: sanitizedPaymentMethods,
   };
 
   const baseAuthUsers =

@@ -871,16 +871,123 @@ export function SettingsModule({
 
         {/* 1B. Gestionnaire Moyens de Paiement */}
         {showSection('payments') && (
-          <PaymentMethodsSection
-            methods={resolvePaymentMethods(form)}
-            saving={saving}
-            notify={notify}
-            onUpdateMethods={async (nextMethods: PaymentMethodConfig[], msg: string) => {
-              const nextForm: StoreSettings = { ...form, paymentMethods: nextMethods };
-              setForm(nextForm);
-              return persistSettings(nextForm, msg);
-            }}
-          />
+          <>
+            <PaymentMethodsSection
+              methods={resolvePaymentMethods(form)}
+              saving={saving}
+              notify={notify}
+              onUpdateMethods={async (nextMethods: PaymentMethodConfig[], msg: string) => {
+                const codEntry = nextMethods.find((m) => m.id === 'cash-delivery');
+                const nextForm: StoreSettings = {
+                  ...form,
+                  paymentMethods: nextMethods,
+                  codEnabled: codEntry ? codEntry.active : form.codEnabled ?? true,
+                };
+                setForm(nextForm);
+                return persistSettings(nextForm, msg);
+              }}
+            />
+
+            <section className="bo-card bo-settings-full">
+              <div className="bo-card-head">
+                <div>
+                  <div className="eyebrow">Contre-remboursement (COD)</div>
+                  <h3>
+                    <Truck size={17} style={{ verticalAlign: 'middle', marginRight: 7 }} />
+                    Paramètres du paiement à la livraison
+                  </h3>
+                  <p className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>
+                    Permettez aux clientes de régler en espèces, Mobile Money ou TPE mobile à la
+                    réception de leur colis.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bo-form-grid">
+                <div className="bo-field full">
+                  <label className="bo-toggle-row">
+                    <div>
+                      <b>Activer le paiement à la livraison sur la boutique</b>
+                      <small className="muted">
+                        Affiche l&apos;option Paiement à la livraison dans le tunnel de commande et les badges
+                      </small>
+                    </div>
+                    <span className="bo-toggle-switch">
+                      <input
+                        type="checkbox"
+                        checked={form.codEnabled !== false}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          const currentMethods = resolvePaymentMethods(form);
+                          const hasCodBadge = currentMethods.some((m) => m.id === 'cash-delivery');
+                          const updatedMethods = hasCodBadge
+                            ? currentMethods.map((m) =>
+                                m.id === 'cash-delivery' ? { ...m, active: enabled } : m
+                              )
+                            : enabled
+                              ? [
+                                  ...currentMethods,
+                                  {
+                                    id: 'cash-delivery',
+                                    name: 'Paiement à la livraison',
+                                    description: 'Espèces, Mobile Money ou TPE à la réception du colis',
+                                    category: 'cash' as const,
+                                    icon: 'cash' as const,
+                                    accentColor: '#2F6B5E',
+                                    active: true,
+                                  },
+                                ]
+                              : currentMethods;
+                          setForm({
+                            ...form,
+                            codEnabled: enabled,
+                            paymentMethods: updatedMethods,
+                          });
+                        }}
+                      />
+                      <span className="bo-toggle-slider" />
+                    </span>
+                  </label>
+                </div>
+
+                <div className="bo-field">
+                  <label>Frais de paiement à la livraison (FCFA)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={500}
+                    value={form.codFee ?? 0}
+                    onChange={(e) =>
+                      setForm({ ...form, codFee: Math.max(0, Number(e.target.value)) })
+                    }
+                  />
+                  <small className="muted" style={{ fontSize: 11.5 }}>
+                    {(form.codFee ?? 0) === 0
+                      ? 'Actuellement offert (0 FCFA) — toujours gratuit en retrait boutique.'
+                      : `+${formatFcfa(form.codFee ?? 0)} appliqués en livraison (offert en retrait boutique).`}
+                  </small>
+                </div>
+
+                <div className="bo-field">
+                  <label>Plafond maximum autorisé à la livraison (FCFA)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={form.codMaxAmount ?? 0}
+                    onChange={(e) =>
+                      setForm({ ...form, codMaxAmount: Math.max(0, Number(e.target.value)) })
+                    }
+                  />
+                  <small className="muted" style={{ fontSize: 11.5 }}>
+                    {(form.codMaxAmount ?? 0) === 0
+                      ? '0 = Aucun plafond sur les commandes à la livraison.'
+                      : `Au-delà de ${formatFcfa(form.codMaxAmount ?? 0)}, un paiement en ligne sera demandé.`}
+                  </small>
+                </div>
+              </div>
+            </section>
+          </>
         )}
 
         {/* 2. Livraison & Tarifs FCFA */}

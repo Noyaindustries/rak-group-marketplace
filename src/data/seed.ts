@@ -905,6 +905,10 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   allowGuestCheckout: true,
   autoApproveReviews: false,
   maintenanceMode: false,
+  codEnabled: true,
+  codFee: 0,
+  codMaxAmount: 0,
+  codSeeded: true,
   paymentMethods: DEFAULT_PAYMENT_METHODS,
 };
 

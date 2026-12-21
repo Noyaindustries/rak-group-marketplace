@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Banknote,
+  Check,
   Download,
   Gift,
   Printer,
@@ -46,6 +48,7 @@ export function OrdersModule({
 }: AdminContextProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [mixFilter, setMixFilter] = useState<'all' | 'multi' | 'mono'>('all');
+  const [payFilter, setPayFilter] = useState<'all' | 'online' | 'cod' | 'cod_pending'>('all');
   const [search, setSearch] = useState('');
   const [selectedOrderNo, setSelectedOrderNo] = useState<string | null>(null);
   const [printMode, setPrintMode] = useState<'picking' | 'invoice' | null>(null);
@@ -88,13 +91,21 @@ export function OrdersModule({
       if (statusFilter !== 'all' && o.status !== statusFilter) return false;
       if (mixFilter === 'multi' && o.breakdown.length < 2) return false;
       if (mixFilter === 'mono' && o.breakdown.length > 1) return false;
+      if (payFilter === 'online' && o.isCod) return false;
+      if (payFilter === 'cod' && !o.isCod) return false;
+      if (
+        payFilter === 'cod_pending' &&
+        (!o.isCod || o.paymentStatus === 'cod_collected' || o.status === 5)
+      ) {
+        return false;
+      }
       if (q) {
-        const hay = `${o.no} ${o.customerName} ${o.email} ${o.city} ${o.pay}`.toLowerCase();
+        const hay = `${o.no} ${o.customerName} ${o.email} ${o.city} ${o.pay} ${o.deliveryNote ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [db.orders, brandScope, statusFilter, mixFilter, search]);
+  }, [db.orders, brandScope, statusFilter, mixFilter, payFilter, search]);
 
   async function patchOrder(no: string, payload: Record<string, unknown>, message: string) {
     const res = await adminFetch(`/api/orders/${no}`, {
@@ -125,6 +136,8 @@ export function OrdersModule({
       'Livraison',
       'Total TTC',
       'Statut',
+      'Statut paiement',
+      'Note livreur',
       'Suivi',
     ];
     const rows = filteredOrders.map((o) => [
@@ -142,6 +155,14 @@ export function OrdersModule({
       o.shippingCost,
       o.total,
       STATUS_LABELS[o.status].label,
+      o.isCod
+        ? o.paymentStatus === 'cod_collected'
+          ? 'Encaissée à la livraison'
+          : 'À encaisser à la livraison'
+        : o.status === 5
+          ? 'Remboursée'
+          : 'Payée en ligne',
+      o.deliveryNote ?? '',
       o.trackingNumber ?? '',
     ]);
     downloadCsv('rak-group-commandes.csv', toCsv(headers, rows));
@@ -185,6 +206,18 @@ export function OrdersModule({
         </div>
 
         <div className="bo-toolbar-group">
+          <select
+            className="bo-select"
+            value={payFilter}
+            onChange={(e) =>
+              setPayFilter(e.target.value as 'all' | 'online' | 'cod' | 'cod_pending')
+            }
+          >
+            <option value="all">Tous les paiements</option>
+            <option value="online">Payées en ligne</option>
+            <option value="cod">Paiement à la livraison (COD)</option>
+            <option value="cod_pending">À encaisser livreur</option>
+          </select>
           <select
             className="bo-select"
             value={mixFilter}
@@ -247,6 +280,17 @@ export function OrdersModule({
                   <div className="muted" style={{ fontSize: 12 }}>
                     {o.city} · {o.pay}
                   </div>
+                  {o.isCod && o.status !== 5 && (
+                    <span
+                      className={`bo-pill ${o.paymentStatus === 'cod_collected' ? 'ok' : 'warn'}`}
+                      style={{ marginTop: 4 }}
+                    >
+                      <Banknote size={11} />{' '}
+                      {o.paymentStatus === 'cod_collected'
+                        ? 'Encaissée livreur'
+                        : 'À encaisser livraison'}
+                    </span>
+                  )}
                 </td>
                 <td>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
@@ -367,6 +411,52 @@ export function OrdersModule({
                     <div style={{ fontSize: 13 }}>
                       Moyen : <b>{selectedOrder.pay}</b>
                     </div>
+                    {selectedOrder.isCod && (
+                      <div style={{ marginTop: 6, marginBottom: 6, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span
+                          className={`bo-pill ${
+                            selectedOrder.paymentStatus === 'cod_collected' ? 'ok' : 'warn'
+                          }`}
+                        >
+                          <Banknote size={11} />{' '}
+                          {selectedOrder.paymentStatus === 'cod_collected'
+                            ? 'Encaissée à la livraison'
+                            : `À encaisser : ${formatFcfa(selectedOrder.total)}`}
+                        </span>
+                        {selectedOrder.status !== 5 && (
+                          <button
+                            type="button"
+                            className={`bo-btn bo-btn-sm ${
+                              selectedOrder.paymentStatus === 'cod_collected' ? '' : 'bo-btn-primary'
+                            }`}
+                            onClick={() =>
+                              patchOrder(
+                                selectedOrder.no,
+                                {
+                                  paymentStatus:
+                                    selectedOrder.paymentStatus === 'cod_collected'
+                                      ? 'cod_pending'
+                                      : 'cod_collected',
+                                },
+                                selectedOrder.paymentStatus === 'cod_collected'
+                                  ? `Commande ${selectedOrder.no} remise en attente d’encaissement.`
+                                  : `Encaissement livreur confirmé pour ${selectedOrder.no}.`
+                              )
+                            }
+                          >
+                            <Check size={12} />{' '}
+                            {selectedOrder.paymentStatus === 'cod_collected'
+                              ? 'Remettre à encaisser'
+                              : 'Confirmer encaissement livreur'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {selectedOrder.codFee ? (
+                      <div style={{ fontSize: 13 }}>
+                        Frais COD : <b>{formatFcfa(selectedOrder.codFee)}</b>
+                      </div>
+                    ) : null}
                     <div style={{ fontSize: 13 }}>
                       Look complet : <b>−{formatFcfa(selectedOrder.lookDiscount)}</b>
                     </div>
@@ -380,6 +470,24 @@ export function OrdersModule({
                     )}
                   </div>
                 </div>
+                {selectedOrder.deliveryNote && (
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: '10px 12px',
+                      borderRadius: 10,
+                      background: '#F4FAF8',
+                      border: '1px solid rgba(47, 107, 94, 0.22)',
+                      fontSize: 13,
+                    }}
+                  >
+                    <b>
+                      <Truck size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+                      Instructions livreur (COD) :
+                    </b>{' '}
+                    « {selectedOrder.deliveryNote} »
+                  </div>
+                )}
                 {selectedOrder.giftWrap && (
                   <div
                     style={{
@@ -670,6 +778,28 @@ export function OrdersModule({
                     ★ Colis cadeau — Prix masqués sur bordereau
                   </div>
                 )}
+                {selectedOrder.isCod && (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      border: '1.5px solid #2F6B5E',
+                      background: '#F4FAF8',
+                      fontWeight: 600,
+                      fontSize: 12.5,
+                    }}
+                  >
+                    {selectedOrder.paymentStatus === 'cod_collected'
+                      ? `✓ ENCAISSÉE À LA LIVRAISON (${selectedOrder.pay})`
+                      : `★ PAIEMENT À LA LIVRAISON — MONTANT À ENCAISSER : ${formatFcfa(selectedOrder.total)} (${selectedOrder.pay})`}
+                    {selectedOrder.deliveryNote && (
+                      <div style={{ fontWeight: 400, marginTop: 3 }}>
+                        Instructions livreur : {selectedOrder.deliveryNote}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -710,8 +840,14 @@ export function OrdersModule({
                   <div>Remise code promo : −{formatFcfa(selectedOrder.promoDiscount)}</div>
                 )}
                 <div>Livraison : {selectedOrder.shippingCost ? formatFcfa(selectedOrder.shippingCost) : 'Offerte'}</div>
+                {selectedOrder.codFee ? (
+                  <div>Frais paiement à la livraison : {formatFcfa(selectedOrder.codFee)}</div>
+                ) : null}
                 <div style={{ fontSize: 18, fontWeight: 600, marginTop: 6 }}>
-                  Total TTC ({selectedOrder.pay}) : {formatFcfa(selectedOrder.total)}
+                  {selectedOrder.isCod && selectedOrder.paymentStatus !== 'cod_collected'
+                    ? `À encaisser à la livraison (${selectedOrder.pay}) : `
+                    : `Total TTC (${selectedOrder.pay}) : `}
+                  {formatFcfa(selectedOrder.total)}
                 </div>
               </div>
             )}

@@ -3,6 +3,7 @@ import type {
   BrandRevenueLine,
   CartItem,
   OrderItemSnapshot,
+  PaymentId,
   Product,
   Promotion,
   ShippingId,
@@ -48,9 +49,35 @@ export const SHIPPING_OPTIONS = [
 
 export const PAYMENT_OPTIONS = [
   { id: 'momo' as const, t: 'Mobile Money', d: 'Orange Money, Wave, MTN MoMo' },
+  {
+    id: 'cod' as const,
+    t: 'Paiement à la livraison',
+    d: 'Espèces, Mobile Money ou TPE à la réception du colis',
+  },
   { id: 'card' as const, t: 'Carte bancaire', d: 'Visa, Mastercard · 3-D Secure' },
   { id: 'paypal' as const, t: 'PayPal', d: 'Redirection sécurisée' },
   { id: 'x3' as const, t: 'Paiement en 3× sans frais', d: 'À partir de 60 000 FCFA' },
+];
+
+export const COD_PAYMENT_MODES = [
+  {
+    id: 'cash' as const,
+    label: 'Espèces (FCFA)',
+    shortLabel: 'Espèces',
+    desc: 'Réglez en espèces directement au livreur à la remise du colis',
+  },
+  {
+    id: 'momo_delivery' as const,
+    label: 'Mobile Money à la réception',
+    shortLabel: 'Mobile Money à la remise',
+    desc: 'Wave, Orange Money ou MTN MoMo devant le livreur',
+  },
+  {
+    id: 'tpe_delivery' as const,
+    label: 'Carte bancaire (TPE mobile)',
+    shortLabel: 'Carte / TPE livreur',
+    desc: 'Terminal bancaire mobile sans contact présenté à la livraison',
+  },
 ];
 
 export const SIZE_TABLE = [
@@ -213,6 +240,7 @@ export function calculateTotals(
   productsById: Map<string, Product>,
   options: {
     shipId?: ShippingId;
+    payId?: PaymentId;
     promoCode?: string | null;
     promotions?: Promotion[];
     settings?: Partial<StoreSettings>;
@@ -267,6 +295,13 @@ export function calculateTotals(
         ? 0
         : shipOpt.price;
 
+  const isCod = options.payId === 'cod' || options.payId === 'cash-delivery';
+  const rawCodFee = settings?.codFee ?? 0;
+  const codFee =
+    items.length === 0 || !isCod || shipId === 'boutique'
+      ? 0
+      : Math.max(0, Math.round(rawCodFee));
+
   return {
     sub: Math.round(sub),
     count,
@@ -275,7 +310,8 @@ export function calculateTotals(
     promo,
     base,
     ship,
-    total: Math.round(base + ship),
+    codFee,
+    total: Math.round(base + ship + codFee),
   };
 }
 

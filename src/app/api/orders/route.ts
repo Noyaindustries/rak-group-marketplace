@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  COD_PAYMENT_MODES,
   calculateTotals,
   computeBrandBreakdown,
   PAYMENT_OPTIONS,
@@ -7,7 +8,15 @@ import {
   SHIPPING_OPTIONS,
 } from '@/lib/pricing';
 import { appendAuditLog, mutateDb, readDb } from '@/lib/store';
-import type { BrandId, CartItem, Order, OrderItemSnapshot, PaymentId, ShippingId } from '@/lib/types';
+import type {
+  BrandId,
+  CartItem,
+  CodPaymentMode,
+  Order,
+  OrderItemSnapshot,
+  PaymentId,
+  ShippingId,
+} from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +67,9 @@ export async function POST(request: NextRequest) {
       shipId?: ShippingId;
       payId?: PaymentId;
       payLabel?: string;
+      isCod?: boolean;
+      codMode?: CodPaymentMode;
+      deliveryNote?: string;
       promoCode?: string | null;
       customerName?: string;
       email?: string;
@@ -152,18 +164,50 @@ export async function POST(request: NextRequest) {
       }
 
       if (!sanitizedItems.length) {
-        return null;
+        return { error: 'Aucun article valide dans le panier', status: 400 as const };
       }
 
       const shipId: ShippingId = body.shipId ?? 'domicile';
       const payId: PaymentId = body.payId ?? 'card';
+      const customPayMethod = (db.storeSettings.paymentMethods ?? []).find((m) => m.id === payId);
+      const isCodOrder =
+        Boolean(body.isCod) ||
+        payId === 'cod' ||
+        payId === 'cash-delivery' ||
+        customPayMethod?.category === 'cash';
+
+      if (isCodOrder) {
+        if (db.storeSettings.codEnabled === false) {
+          return {
+            error: 'Le paiement à la livraison est momentanément désactivé.',
+            status: 400 as const,
+          };
+        }
+        const compactPhone = (body.phone ?? '').replace(/\s+/g, '');
+        if (compactPhone.length < 6) {
+          return {
+            error: 'Un numéro de téléphone joignable est requis pour le paiement à la livraison.',
+            status: 400 as const,
+          };
+        }
+      }
+
       const promoCode = body.promoCode?.trim().toUpperCase() || undefined;
       const totals = calculateTotals(sanitizedItems, productsById, {
         shipId,
+        payId: isCodOrder ? 'cod' : payId,
         promoCode,
         promotions: db.promotions,
         settings: db.storeSettings,
       });
+
+      const codMax = db.storeSettings.codMaxAmount ?? 0;
+      if (isCodOrder && codMax > 0 && totals.total > codMax) {
+        return {
+          error: `Le paiement à la livraison est limité à ${codMax.toLocaleString('fr-FR')} FCFA.`,
+          status: 400 as const,
+        };
+      }
 
       if (promoCode && (totals.promo > 0 || totals.ship === 0)) {
         const promoObj = db.promotions.find((p) => p.code.toUpperCase() === promoCode);
@@ -172,12 +216,18 @@ export async function POST(request: NextRequest) {
 
       const breakdown = computeBrandBreakdown(snapshots, totals.look + totals.promo);
       const shipLabel = SHIPPING_OPTIONS.find((s) => s.id === shipId)?.t ?? 'Livraison à domicile';
-      const customPayMethod = (db.storeSettings.paymentMethods ?? []).find((m) => m.id === payId);
+      const validCodMode: CodPaymentMode =
+        body.codMode === 'momo_delivery' || body.codMode === 'tpe_delivery'
+          ? body.codMode
+          : 'cash';
+      const codModeMeta = COD_PAYMENT_MODES.find((m) => m.id === validCodMode) ?? COD_PAYMENT_MODES[0];
       const payLabel =
         body.payLabel?.trim() ||
-        PAYMENT_OPTIONS.find((p) => p.id === payId)?.t ||
-        customPayMethod?.name ||
-        'Carte bancaire';
+        (isCodOrder
+          ? `Paiement à la livraison (${codModeMeta.shortLabel})`
+          : PAYMENT_OPTIONS.find((p) => p.id === payId)?.t ||
+            customPayMethod?.name ||
+            'Carte bancaire');
       const customerName = body.customerName?.trim() || 'Mireille Kouassi';
       const email = body.email?.trim() || 'mireille.k@email.com';
 
@@ -204,6 +254,14 @@ export async function POST(request: NextRequest) {
         status: 1,
         ship: shipLabel,
         pay: payLabel,
+        isCod: isCodOrder || undefined,
+        paymentStatus: isCodOrder ? 'cod_pending' : 'paid',
+        codMode: isCodOrder ? validCodMode : undefined,
+        codFee: totals.codFee > 0 ? totals.codFee : undefined,
+        deliveryNote:
+          isCodOrder && body.deliveryNote?.trim()
+            ? body.deliveryNote.trim().slice(0, 200)
+            : undefined,
         giftWrap: Boolean(body.giftWrap),
         giftMessage: body.giftWrap ? body.giftMessage?.slice(0, 250) : undefined,
         breakdown,
@@ -242,19 +300,19 @@ export async function POST(request: NextRequest) {
         actorName: customerName,
         actorRole: 'super_admin',
         module: 'orders',
-        action: 'Nouvelle commande',
+        action: isCodOrder ? 'Nouvelle commande (COD)' : 'Nouvelle commande',
         target: orderNo,
         details: `${order.items.length} article(s) · ${order.total} FCFA (${order.pay})`,
       });
 
-      return order;
+      return { order };
     });
 
-    if (!result) {
-      return NextResponse.json({ error: 'Aucun article valide dans le panier' }, { status: 400 });
+    if ('error' in result) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    return NextResponse.json({ order: result }, { status: 201 });
+    return NextResponse.json({ order: result.order }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Erreur lors de la validation de la commande.' },

@@ -125,7 +125,7 @@ export default async function HomePage() {
                   </div>
                   <div className="promise-body">
                     <h4>Un seul paiement</h4>
-                    <p>Mobile Money, Carte, PayPal ou 3× sans frais. Une transaction.</p>
+                    <p>Mobile Money, Paiement à la livraison, Carte, PayPal ou 3× sans frais.</p>
                   </div>
                 </div>
                 <div className="promise">

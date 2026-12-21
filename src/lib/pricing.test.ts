@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_PRODUCTS } from '@/data/seed';
 import {
+  COD_PAYMENT_MODES,
+  PAYMENT_OPTIONS,
   calculateTotals,
   computeBrandBreakdown,
   formatFcfa,
@@ -57,5 +59,36 @@ describe('Rak Group business rules (FCFA)', () => {
     expect(formatFcfa(35000)).toContain('FCFA');
     expect(recommendShoeSize(24.5)).toEqual({ eu: 38, cm: 24.5, uk: 5, us: 7.5 });
     expect(recommendShoeSize(28.5)).toBeNull();
+  });
+
+  it('supports cash on delivery options and optional COD fees cleanly', () => {
+    expect(PAYMENT_OPTIONS.some((o) => o.id === 'cod')).toBe(true);
+    expect(COD_PAYMENT_MODES.map((m) => m.id)).toEqual(['cash', 'momo_delivery', 'tpe_delivery']);
+
+    const items = [{ key: 'e1|50ml', id: 'e1', label: '50 ml', price: 35000, qty: 1 }];
+
+    const freeCod = calculateTotals(items, productsById, {
+      shipId: 'domicile',
+      payId: 'cod',
+      settings: { codFee: 0 },
+    });
+    expect(freeCod.codFee).toBe(0);
+    expect(freeCod.total).toBe(38000);
+
+    const paidCod = calculateTotals(items, productsById, {
+      shipId: 'domicile',
+      payId: 'cod',
+      settings: { codFee: 1500 },
+    });
+    expect(paidCod.codFee).toBe(1500);
+    expect(paidCod.total).toBe(39500);
+
+    const pickupCod = calculateTotals(items, productsById, {
+      shipId: 'boutique',
+      payId: 'cod',
+      settings: { codFee: 1500 },
+    });
+    expect(pickupCod.codFee).toBe(0);
+    expect(pickupCod.total).toBe(35000);
   });
 });

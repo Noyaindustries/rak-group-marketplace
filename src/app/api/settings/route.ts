@@ -64,6 +64,16 @@ export async function PUT(request: NextRequest) {
   if (typeof sanitized.defaultLowStockThreshold === 'number') {
     sanitized.defaultLowStockThreshold = Math.max(1, Math.round(sanitized.defaultLowStockThreshold));
   }
+  if (typeof sanitized.codEnabled === 'boolean') {
+    sanitized.codEnabled = Boolean(sanitized.codEnabled);
+  }
+  if (typeof sanitized.codFee === 'number') {
+    sanitized.codFee = Math.max(0, Math.round(sanitized.codFee));
+  }
+  if (typeof sanitized.codMaxAmount === 'number') {
+    sanitized.codMaxAmount = Math.max(0, Math.round(sanitized.codMaxAmount));
+  }
+  sanitized.codSeeded = true;
   if (Array.isArray(body.paymentMethods)) {
     sanitized.paymentMethods = sanitizePaymentMethods(body.paymentMethods);
   }

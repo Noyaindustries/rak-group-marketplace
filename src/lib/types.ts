@@ -128,6 +128,8 @@ export interface CartItem {
 
 export type ShippingId = 'domicile' | 'express' | 'relais' | 'boutique';
 export type PaymentId = string;
+export type CodPaymentMode = 'cash' | 'momo_delivery' | 'tpe_delivery';
+export type OrderPaymentStatus = 'paid' | 'cod_pending' | 'cod_collected' | 'refunded';
 
 export type PaymentMethodCategory =
   | 'card'
@@ -190,6 +192,7 @@ export interface TotalsResult {
   promo: number;
   base: number;
   ship: number;
+  codFee: number;
   total: number;
 }
 
@@ -233,6 +236,12 @@ export interface Order {
   status: OrderStatus;
   ship: string;
   pay: string;
+  isCod?: boolean;
+  paymentStatus?: OrderPaymentStatus;
+  codMode?: CodPaymentMode;
+  codFee?: number;
+  deliveryNote?: string;
+  codCollectedAt?: string;
   giftWrap?: boolean;
   giftMessage?: string;
   breakdown: BrandRevenueLine[];
@@ -382,6 +391,10 @@ export interface StoreSettings {
   allowGuestCheckout: boolean;
   autoApproveReviews: boolean;
   maintenanceMode: boolean;
+  codEnabled?: boolean;
+  codFee?: number;
+  codMaxAmount?: number;
+  codSeeded?: boolean;
   paymentMethods: PaymentMethodConfig[];
 }
 

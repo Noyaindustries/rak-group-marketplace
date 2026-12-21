@@ -673,7 +673,7 @@ export function ProductDetailClient({
             <div>
               <ShieldCheck size={19} color="#B08D57" />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <span>Paiement unique et sécurisé : carte, PayPal, Mobile Money, 3× sans frais</span>
+                <span>Paiement unique et sécurisé : à la livraison, Mobile Money, carte, PayPal ou 3× sans frais</span>
                 <div style={{ marginTop: 8 }}>
                   <PaymentSecurityBadges variant="compact" showHeader={false} />
                 </div>

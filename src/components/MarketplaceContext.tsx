@@ -730,7 +730,7 @@ function SiteShell({
             <ShieldCheck size={20} color="#B08D57" />
             <div>
               <b>Paiement unique FCFA</b>
-              <span>Mobile Money, Carte, PayPal, 3×</span>
+              <span>À la livraison, Mobile Money, Carte, 3×</span>
             </div>
           </div>
           <div className="foot-reassurance-item">

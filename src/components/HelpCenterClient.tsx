@@ -62,7 +62,13 @@ export function HelpCenterClient({
         id: 'f3',
         cat: 'Livraison & Paiement',
         q: 'Quels moyens de paiement sont acceptés ?',
-        a: 'Mobile Money (Orange Money, Wave, MTN MoMo, Moov Money), Carte bancaire (Visa, Mastercard 3-D Secure), PayPal et paiement en 3× sans frais dès 60 000 FCFA.',
+        a: 'Paiement à la livraison (espèces, Mobile Money ou TPE à la réception), Mobile Money (Orange Money, Wave, MTN MoMo, Moov Money), Carte bancaire (Visa, Mastercard 3-D Secure), PayPal et paiement en 3× sans frais dès 60 000 FCFA.',
+      },
+      {
+        id: 'f9',
+        cat: 'Livraison & Paiement',
+        q: 'Comment fonctionne le paiement à la livraison ?',
+        a: 'Sélectionnez « Paiement à la livraison » à l’étape 4 du tunnel de commande et indiquez votre numéro de téléphone joignable. Aucun montant n’est débité en ligne : notre livreur vous contacte avant passage et vous réglez directement à la remise du colis (en espèces FCFA, via Mobile Money ou sur terminal TPE).',
       },
       {
         id: 'f4',

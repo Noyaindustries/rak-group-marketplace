@@ -828,7 +828,11 @@ export function AccountClient({
                     <div className="acc-live-meta">
                       <div>
                         <span className="pill green">
-                          {['', 'Payée', 'En préparation', 'Expédiée', 'Livrée', 'Remboursée'][latestOrder.status]}
+                          {latestOrder.isCod && latestOrder.status === 1
+                            ? 'Confirmée · À régler à la livraison'
+                            : latestOrder.isCod && latestOrder.status === 4
+                              ? 'Livrée & réglée'
+                              : ['', 'Payée', 'En préparation', 'Expédiée', 'Livrée', 'Remboursée'][latestOrder.status]}
                         </span>
                         <span className="muted" style={{ fontSize: 13, marginLeft: 10 }}>
                           {latestOrder.date} · {latestOrder.ship}
@@ -842,7 +846,10 @@ export function AccountClient({
 
                     {latestOrder.status !== 5 && (
                       <div className="timeline">
-                        {['Payée', 'En préparation', 'Expédiée', 'Livrée'].map((label, i) => (
+                        {(latestOrder.isCod
+                          ? ['Confirmée', 'En préparation', 'Expédiée', 'Livrée & réglée']
+                          : ['Payée', 'En préparation', 'Expédiée', 'Livrée']
+                        ).map((label, i) => (
                           <div
                             key={label}
                             className={`tl-step ${i < latestOrder.status ? 'done' : ''}`}
@@ -1010,7 +1017,11 @@ export function AccountClient({
                           </span>
                         </div>
                         <span className={`pill ${o.status === 4 ? 'green' : ''}`}>
-                          {['', 'Payée', 'En préparation', 'Expédiée', 'Livrée', 'Remboursée / Annulée'][o.status]}
+                          {o.isCod && o.status === 1
+                            ? 'Confirmée · À régler à la livraison'
+                            : o.isCod && o.status === 4
+                              ? 'Livrée & réglée'
+                              : ['', 'Payée', 'En préparation', 'Expédiée', 'Livrée', 'Remboursée / Annulée'][o.status]}
                         </span>
                       </div>
 
@@ -1031,7 +1042,12 @@ export function AccountClient({
                         })}
                         <div className="acc-order-total-box">
                           <span className="muted" style={{ fontSize: 12 }}>
-                            {o.pay} · Paiement unique
+                            {o.pay}
+                            {o.isCod
+                              ? o.paymentStatus === 'cod_collected' || o.status === 4
+                                ? ' · Encaissée'
+                                : ' · À régler à la remise'
+                              : ' · Paiement unique'}
                           </span>
                           <br />
                           <b style={{ fontSize: 18, fontWeight: 600 }}>{formatFcfa(o.total)}</b>
@@ -1044,7 +1060,10 @@ export function AccountClient({
                         </div>
                       ) : (
                         <div className="timeline">
-                          {['Payée', 'En préparation', 'Expédiée', 'Livrée'].map((label, i) => (
+                          {(o.isCod
+                            ? ['Confirmée', 'En préparation', 'Expédiée', 'Livrée & réglée']
+                            : ['Payée', 'En préparation', 'Expédiée', 'Livrée']
+                          ).map((label, i) => (
                             <div key={label} className={`tl-step ${i < o.status ? 'done' : ''}`}>
                               <i />
                               {label}
@@ -2193,8 +2212,20 @@ export function AccountClient({
                     : formatFcfa(invoiceOrder.shippingCost)}
                 </span>
               </div>
+              {invoiceOrder.codFee ? (
+                <div>
+                  <span>Frais paiement à la livraison</span>
+                  <span>{formatFcfa(invoiceOrder.codFee)}</span>
+                </div>
+              ) : null}
               <div className="total">
-                <b>Total payé ({invoiceOrder.pay})</b>
+                <b>
+                  {invoiceOrder.isCod &&
+                  invoiceOrder.paymentStatus !== 'cod_collected' &&
+                  invoiceOrder.status < 4
+                    ? `À régler à la livraison (${invoiceOrder.pay})`
+                    : `Total payé (${invoiceOrder.pay})`}
+                </b>
                 <b>{formatFcfa(invoiceOrder.total)}</b>
               </div>
             </div>

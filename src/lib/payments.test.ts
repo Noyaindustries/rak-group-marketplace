@@ -8,12 +8,13 @@ import {
 } from './payments';
 
 describe('Payment Methods Configuration', () => {
-  it('falls back to the 8 default payment methods when missing', () => {
+  it('falls back to the 9 default payment methods including cash on delivery when missing', () => {
     const resolved = resolvePaymentMethods(undefined);
-    expect(resolved).toHaveLength(8);
+    expect(resolved).toHaveLength(9);
     expect(resolved.map((m) => m.name)).toContain('Wave');
     expect(resolved.map((m) => m.name)).toContain('Orange Money');
     expect(resolved.map((m) => m.name)).toContain('3× sans frais');
+    expect(resolved.map((m) => m.name)).toContain('Paiement à la livraison');
   });
 
   it('sanitizes custom payment methods, deduplicates IDs, and blocks unsafe URLs', () => {

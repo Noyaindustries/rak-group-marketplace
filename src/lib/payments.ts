@@ -79,6 +79,15 @@ export const DEFAULT_PAYMENT_METHODS: PaymentMethodConfig[] = [
     highlight: true,
     active: true,
   },
+  {
+    id: 'cash-delivery',
+    name: 'Paiement à la livraison',
+    description: 'Espèces, Mobile Money ou TPE à la réception du colis',
+    category: 'cash',
+    icon: 'cash',
+    accentColor: '#2F6B5E',
+    active: true,
+  },
 ];
 
 export const PAYMENT_METHOD_PRESETS: Array<Omit<PaymentMethodConfig, 'active'>> = [
@@ -129,14 +138,6 @@ export const PAYMENT_METHOD_PRESETS: Array<Omit<PaymentMethodConfig, 'active'>> 
     category: 'card',
     icon: 'amex',
     accentColor: '#006FCF',
-  },
-  {
-    id: 'cash-delivery',
-    name: 'Paiement à la livraison',
-    description: 'Espèces ou terminal à la réception du colis',
-    category: 'cash',
-    icon: 'cash',
-    accentColor: '#2F6B5E',
   },
   {
     id: 'bank-transfer',

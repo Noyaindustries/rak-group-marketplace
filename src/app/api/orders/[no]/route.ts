@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
-import type { LineFulfillmentStatus, OrderStatus } from '@/lib/types';
+import type { LineFulfillmentStatus, OrderPaymentStatus, OrderStatus } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +25,7 @@ export async function PATCH(
   const { no } = await params;
   const body = (await request.json()) as {
     status?: OrderStatus;
+    paymentStatus?: OrderPaymentStatus;
     carrier?: string;
     trackingNumber?: string;
     internalNote?: string;
@@ -46,6 +47,28 @@ export async function PATCH(
     if (body.status !== undefined) {
       order.status = body.status;
       actions.push(`Statut → ${body.status}`);
+      if (
+        body.status === 4 &&
+        order.isCod &&
+        order.paymentStatus !== 'cod_collected' &&
+        body.paymentStatus !== 'cod_pending'
+      ) {
+        order.paymentStatus = 'cod_collected';
+        order.codCollectedAt = new Date().toISOString();
+        actions.push('Encaissement livraison confirmé');
+      } else if (body.status === 5) {
+        order.paymentStatus = 'refunded';
+      }
+    }
+    if (body.paymentStatus) {
+      order.paymentStatus = body.paymentStatus;
+      if (body.paymentStatus === 'cod_collected') {
+        order.codCollectedAt = new Date().toISOString();
+        actions.push('Encaissement livraison confirmé');
+      } else if (body.paymentStatus === 'cod_pending') {
+        order.codCollectedAt = undefined;
+        actions.push('Paiement livraison remis en attente');
+      }
     }
     if (typeof body.carrier === 'string') {
       order.carrier = body.carrier;
@@ -72,6 +95,7 @@ export async function PATCH(
       order.refundReason = body.refund.reason || 'Remboursement back-office';
       if (order.refundedAmount >= order.total) {
         order.status = 5;
+        order.paymentStatus = 'refunded';
       }
       if (body.refund.issueVoucher) {
         const voucherCode = `AVOIR-${no.slice(-4)}-${Math.floor(100 + Math.random() * 899)}`;
