@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Check,
   Grid,
@@ -78,13 +78,16 @@ export function MarketplaceProvider({
   announcementBar,
   storeSettings,
   brands: initialBrands,
+  initialAuthUser,
 }: {
   children: React.ReactNode;
   products?: Product[];
   announcementBar?: string;
   storeSettings?: StoreSettings;
   brands?: Brand[];
+  initialAuthUser?: PublicAuthUser | null;
 }) {
+  const router = useRouter();
   const [liveSettings, setLiveSettings] = useState<StoreSettings>(() => ({
     ...DEFAULT_STORE_SETTINGS,
     ...(storeSettings ?? {}),
@@ -213,8 +216,8 @@ export function MarketplaceProvider({
   const [savedForLater, setSavedForLater] = useState<CartItem[]>([]);
   const [favs, setFavs] = useState<string[]>(['e2', 's5']);
   const [hydrated, setHydrated] = useState(false);
-  const [authUser, setAuthUser] = useState<PublicAuthUser | null>(null);
-  const [authLoaded, setAuthLoaded] = useState(false);
+  const [authUser, setAuthUser] = useState<PublicAuthUser | null>(initialAuthUser ?? null);
+  const [authLoaded, setAuthLoaded] = useState<boolean>(initialAuthUser !== undefined);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [modal, setModal] = useState<'size' | { advice: string } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -368,6 +371,13 @@ export function MarketplaceProvider({
   }, []);
 
   useEffect(() => {
+    if (initialAuthUser !== undefined) {
+      setAuthUser(initialAuthUser);
+      setAuthLoaded(true);
+    }
+  }, [initialAuthUser]);
+
+  useEffect(() => {
     void refreshAuth();
   }, [refreshAuth]);
 
@@ -375,7 +385,8 @@ export function MarketplaceProvider({
     await fetch('/api/auth/logout', { method: 'POST' });
     setAuthUser(null);
     notify('Vous êtes déconnectée.');
-  }, [notify]);
+    router.refresh();
+  }, [notify, router]);
 
   const openCartDrawer = useCallback(() => setCartOpen(true), []);
   const closeCartDrawer = useCallback(() => setCartOpen(false), []);
@@ -674,7 +685,9 @@ function SiteShell({
   announcementBar?: string;
 }) {
   const pathname = usePathname();
-  const { cart, branding, brands, openSizeGuide, openAdviceModal, notify } = useMarketplace();
+  const { cart, authUser, branding, brands, openSizeGuide, openAdviceModal, notify } = useMarketplace();
+  const isAdmin = authUser?.role === 'admin';
+  const accountHref = isAdmin ? '/admin' : '/compte';
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [conciergeOpen, setConciergeOpen] = useState(false);
   const [cookieChoice, setCookieChoice] = useState<'pending' | 'accepted' | 'essential'>('accepted');
@@ -847,7 +860,9 @@ function SiteShell({
               <h5>Compte &amp; SAV</h5>
               <Link href="/connexion">Connexion</Link>
               <Link href="/inscription">Créer un compte</Link>
-              <Link href="/compte">Mon compte &amp; commandes</Link>
+              <Link href={accountHref}>
+                {isAdmin ? 'Tableau de bord' : 'Mon compte & commandes'}
+              </Link>
               <Link href="/aide">Centre d&apos;aide &amp; FAQ</Link>
               <Link href="/compte?tab=returns">Retours &amp; échanges</Link>
               <button onClick={openSizeGuide} style={{ display: 'block', padding: '4px 0', opacity: 0.75, fontSize: 14 }}>
@@ -949,9 +964,13 @@ function SiteShell({
           </span>
           <span>Panier</span>
         </Link>
-        <Link href="/compte" className={pathname === '/compte' ? 'active' : ''}>
+        <Link
+          href={accountHref}
+          className={pathname === '/compte' ? 'active' : ''}
+          title={isAdmin ? 'Retour au tableau de bord' : 'Mon espace client'}
+        >
           <User size={19} />
-          <span>Compte</span>
+          <span>{isAdmin ? 'Tableau' : 'Compte'}</span>
         </Link>
       </nav>
     </>

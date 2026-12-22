@@ -243,6 +243,8 @@ export function PublicHeader({
 
   const missingBrands = brands.filter((b) => !totals.brands.includes(b.id));
   const freeShipRemain = Math.max(0, FREE_SHIPPING_THRESHOLD - totals.base);
+  const isAdmin = authUser?.role === 'admin';
+  const accountHref = authUser ? (isAdmin ? '/admin' : '/compte') : '/connexion';
 
   return (
     <>
@@ -269,7 +271,11 @@ export function PublicHeader({
             <Link href="/aide">Aide &amp; SAV</Link>
             <span aria-hidden="true">·</span>
             {authUser ? (
-              <Link href="/compte" style={{ color: '#E2C48B', fontWeight: 500 }}>
+              <Link
+                href={accountHref}
+                style={{ color: '#E2C48B', fontWeight: 500 }}
+                title={isAdmin ? 'Retour au tableau de bord' : 'Mon espace client'}
+              >
                 {authUser.fullName.split(' ')[0]}
               </Link>
             ) : (
@@ -465,10 +471,22 @@ export function PublicHeader({
             </Link>
 
             <Link
-              href={authUser ? (authUser.role === 'admin' ? '/admin' : '/compte') : '/connexion'}
+              href={accountHref}
               className="ux-icon-btn"
-              aria-label={authUser ? `Compte connecté (${authUser.fullName})` : 'Se connecter'}
-              title={authUser ? authUser.fullName : 'Connexion / Inscription'}
+              aria-label={
+                authUser
+                  ? isAdmin
+                    ? `Tableau de bord (${authUser.fullName})`
+                    : `Compte connecté (${authUser.fullName})`
+                  : 'Se connecter'
+              }
+              title={
+                authUser
+                  ? isAdmin
+                    ? `Retour au tableau de bord (${authUser.fullName})`
+                    : authUser.fullName
+                  : 'Connexion / Inscription'
+              }
             >
               <User size={19} />
               {authUser && <span className="ux-user-dot" title="Compte connecté" />}
@@ -672,8 +690,12 @@ export function PublicHeader({
                       Commandez dans nos quatre univers en une seule transaction, avec suivi
                       centralisé et points fidélité partagés.
                     </p>
-                    <Link href="/compte" className="link" onClick={() => setActiveMega(null)}>
-                      Accéder à mon espace →
+                    <Link
+                      href={isAdmin ? '/admin' : '/compte'}
+                      className="link"
+                      onClick={() => setActiveMega(null)}
+                    >
+                      {isAdmin ? 'Retour au tableau de bord →' : 'Accéder à mon espace →'}
                     </Link>
                   </div>
                 </div>
@@ -1176,8 +1198,11 @@ export function PublicHeader({
               <div className="ux-mobile-utils">
                 {authUser ? (
                   <>
-                    <Link href="/compte" onClick={() => setMobileOpen(false)}>
-                      <User size={16} /> Mon compte ({authUser.fullName})
+                    <Link href={accountHref} onClick={() => setMobileOpen(false)}>
+                      <User size={16} />{' '}
+                      {isAdmin
+                        ? `Tableau de bord (${authUser.fullName})`
+                        : `Mon compte (${authUser.fullName})`}
                     </Link>
                     <button
                       type="button"

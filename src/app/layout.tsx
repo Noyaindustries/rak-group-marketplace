@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
+import { cookies } from 'next/headers';
 import localFont from 'next/font/local';
 import { MarketplaceProvider } from '@/components/MarketplaceContext';
+import { getSessionFromCookies, toPublicUser } from '@/lib/auth';
 import { resolveBrandIdentity } from '@/lib/branding';
 import { getActiveBrands } from '@/lib/brands';
 import { readDb } from '@/lib/store';
@@ -66,7 +68,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const db = await readDb();
+  const [db, cookieStore] = await Promise.all([readDb(), cookies()]);
+  const session = getSessionFromCookies(cookieStore);
+  const matchedUser = session
+    ? db.authUsers.find(
+        (u) =>
+          u.id === session.uid ||
+          (Boolean(session.email) && u.email.toLowerCase() === session.email.toLowerCase())
+      )
+    : undefined;
+  const initialAuthUser = matchedUser ? toPublicUser(matchedUser) : null;
+
   return (
     <html lang="fr" className={jakarta.variable}>
       <body>
@@ -75,6 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           announcementBar={db.storeSettings.announcementBar}
           storeSettings={db.storeSettings}
           brands={db.brands}
+          initialAuthUser={initialAuthUser}
         >
           {children}
         </MarketplaceProvider>

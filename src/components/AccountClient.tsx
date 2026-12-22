@@ -693,7 +693,15 @@ export function AccountClient({
           </div>
 
           <div className="acc-hero-actions">
-            <Link href="/look" className="btn btn-gold">
+            {authUser?.role === 'admin' && (
+              <Link href="/admin" className="btn btn-gold">
+                <LayoutDashboard size={15} /> Tableau de bord
+              </Link>
+            )}
+            <Link
+              href="/look"
+              className={authUser?.role === 'admin' ? 'acc-ghost-btn' : 'btn btn-gold'}
+            >
               <Sparkles size={15} /> Composer mon look
             </Link>
             <button type="button" className="acc-ghost-btn" onClick={() => setTab('settings')}>

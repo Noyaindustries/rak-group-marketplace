@@ -32,7 +32,13 @@ function computePasswordStrength(pwd: string): { label: string; score: number; c
   return { label: 'Excellent', score: 100, color: '#1F5A4D' };
 }
 
-export function AuthFormClient({ mode }: { mode: 'login' | 'register' }) {
+export function AuthFormClient({
+  mode,
+  nextPath,
+}: {
+  mode: 'login' | 'register';
+  nextPath?: string;
+}) {
   const router = useRouter();
   const { branding, brands, refreshAuth, notify } = useMarketplace();
 
@@ -96,7 +102,18 @@ export function AuthFormClient({ mode }: { mode: 'login' | 'register' }) {
             ? `Bienvenue chez ${branding.name}, ${data.user?.fullName ?? ''} !`
             : `Bienvenue, ${data.user?.fullName ?? ''} !`
       );
-      router.push(data.user?.role === 'admin' ? '/admin' : '/compte');
+      const role = data.user?.role === 'admin' ? 'admin' : 'customer';
+      const safeNext =
+        nextPath &&
+        nextPath.startsWith('/') &&
+        !nextPath.startsWith('//') &&
+        !nextPath.startsWith('/connexion') &&
+        (!nextPath.startsWith('/admin') || role === 'admin')
+          ? nextPath
+          : role === 'admin'
+            ? '/admin'
+            : '/compte';
+      router.push(safeNext);
       router.refresh();
     } catch {
       setError('Connexion réseau impossible. Réessayez.');

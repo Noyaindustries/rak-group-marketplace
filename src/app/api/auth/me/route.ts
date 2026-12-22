@@ -13,7 +13,11 @@ export async function GET() {
   }
 
   const db = await readDb();
-  const user = db.authUsers.find((u) => u.id === session.uid);
+  const user = db.authUsers.find(
+    (u) =>
+      u.id === session.uid ||
+      (Boolean(session.email) && u.email.toLowerCase() === session.email.toLowerCase())
+  );
   if (!user) {
     return NextResponse.json({ user: null });
   }
