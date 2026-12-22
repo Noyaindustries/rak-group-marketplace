@@ -1741,7 +1741,7 @@ address {
   box-shadow: var(--shadow);
 }
 .look-opt .a {
-  aspect-ratio: 1.15;
+  aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
 }
@@ -2847,7 +2847,7 @@ footer a:hover {
   box-shadow: var(--shadow);
 }
 .ux-mega-card-art {
-  aspect-ratio: 1.15;
+  aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
 }
@@ -3312,7 +3312,9 @@ footer a:hover {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  object-fit: cover;
+  object-fit: contain;
+  background: #fff;
+  padding: 2px;
   border: 1px solid var(--line);
   flex-shrink: 0;
 }
@@ -4047,7 +4049,7 @@ footer a:hover {
   }
 }
 
-/* ============ REAL STUDIO PHOTOGRAPHY FULL-BLEED FRAMING ============ */
+/* ============ REAL STUDIO PHOTOGRAPHY FULL-IMAGE FRAMING ============ */
 .stack-art,
 .card-art,
 .lv,
@@ -4067,10 +4069,21 @@ footer a:hover {
 .qv-visual {
   overflow: hidden;
   padding: 0;
+  background-color: var(--ivory);
+}
+
+.prod-photo {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center center;
+  display: block;
 }
 
 .card:hover .prod-photo {
-  transform: scale(1.06);
+  transform: scale(1.02);
 }
 
 .ucard {
@@ -4121,6 +4134,17 @@ footer a:hover {
   border-radius: 999px;
   white-space: nowrap;
   z-index: 2;
+}
+
+.qv-visual {
+  padding: 16px 16px 48px;
+}
+
+.qv-visual .prod-photo {
+  max-height: 430px;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
 }
 
 .qv-visual .qv-stock-pill {
@@ -5098,13 +5122,13 @@ body {
 
 .hero-card-media {
   position: relative;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
 }
 
 .hero-card:hover .prod-photo,
 .hero-card.is-current .prod-photo {
-  transform: scale(1.06);
+  transform: scale(1.02);
 }
 
 .hero-card-num {
@@ -5588,6 +5612,8 @@ body {
 
 .home-limited-art-float {
   width: 100%;
+  aspect-ratio: 1 / 1;
+  max-height: 320px;
   display: grid;
   place-items: center;
   animation: uxGentleFloat 4.6s ease-in-out infinite;
@@ -6148,7 +6174,8 @@ body {
 .home-offers-media img {
   width: 82px;
   height: 82px;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 3px;
   border-radius: 16px;
   border: 2px solid rgba(226, 196, 139, 0.55);
   box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.65);
@@ -6183,7 +6210,7 @@ body {
   width: 46px;
   height: 46px;
   border-radius: 9px;
-  object-fit: cover;
+  object-fit: contain;
   flex-shrink: 0;
   background: var(--ivory);
 }
@@ -6405,19 +6432,19 @@ body {
 
 .cat-card-media {
   position: relative;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: var(--cream);
+  background: linear-gradient(160deg, var(--ivory), var(--cream));
 }
 .cat-card-media img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cat-card:hover .cat-card-media img {
-  transform: scale(1.06);
+  transform: scale(1.02);
 }
 .cat-card-media .pill {
   position: absolute;
@@ -8285,7 +8312,8 @@ footer a.foot-main-brand,
 .auth-brand-logo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 3px;
   display: block;
 }
 
@@ -8296,6 +8324,7 @@ footer a.foot-main-brand,
 .is-essence img {
   object-fit: cover;
   object-position: center 42%;
+  padding: 0;
 }
 
 .is-hair {
@@ -8303,6 +8332,7 @@ footer a.foot-main-brand,
 }
 .is-hair img {
   object-fit: contain;
+  padding: 0;
   transform: scale(1.16);
 }
 
@@ -8311,6 +8341,7 @@ footer a.foot-main-brand,
 }
 .is-sandale img {
   object-fit: cover;
+  padding: 0;
   transform: scale(1.38);
 }
 
@@ -8319,6 +8350,7 @@ footer a.foot-main-brand,
 }
 .is-epices img {
   object-fit: cover;
+  padding: 0;
   transform: scale(1.16);
 }
 
@@ -10001,7 +10033,7 @@ footer a.foot-brand-logo:hover {
   }
 
   .card-art {
-    aspect-ratio: 1 / 0.9;
+    aspect-ratio: 1 / 1;
   }
 
   .tag {
@@ -10107,7 +10139,7 @@ footer a.foot-brand-logo:hover {
   }
 
   .card-art {
-    aspect-ratio: 1 / 0.86;
+    aspect-ratio: 1 / 1;
   }
 
   .card-body {

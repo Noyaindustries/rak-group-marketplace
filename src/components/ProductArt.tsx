@@ -70,7 +70,10 @@ export function ProductArt({
       style={{
         width: '100%',
         height: '100%',
-        objectFit: 'cover',
+        maxWidth: '100%',
+        maxHeight: '100%',
+        objectFit: 'contain',
+        objectPosition: 'center center',
         display: 'block',
         transform,
         transformOrigin,

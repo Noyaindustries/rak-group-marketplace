@@ -1149,6 +1149,10 @@ export function CatalogModule({
                               )}
                           </select>
                         </div>
+                        <small className="muted" style={{ fontSize: 11.5 }}>
+                          Tous formats acceptés (carré, portrait ou paysage) — l&apos;image entière
+                          s&apos;affiche sans recadrage.
+                        </small>
                       </div>
                     </div>
                   </div>

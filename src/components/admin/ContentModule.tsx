@@ -272,7 +272,15 @@ export function ContentModule({
                               fontSize: 12,
                             }}
                           >
-                            <div style={{ height: 56, borderRadius: 8, overflow: 'hidden', marginBottom: 6 }}>
+                            <div
+                              style={{
+                                height: 68,
+                                borderRadius: 8,
+                                overflow: 'hidden',
+                                marginBottom: 6,
+                                background: 'var(--ivory)',
+                              }}
+                            >
                               <ProductArt product={p} />
                             </div>
                             <b style={{ display: 'block', fontSize: 12 }}>{p.name}</b>
