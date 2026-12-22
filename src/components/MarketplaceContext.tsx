@@ -214,7 +214,7 @@ export function MarketplaceProvider({
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [savedForLater, setSavedForLater] = useState<CartItem[]>([]);
-  const [favs, setFavs] = useState<string[]>(['e2', 's5']);
+  const [favs, setFavs] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [authUser, setAuthUser] = useState<PublicAuthUser | null>(initialAuthUser ?? null);
   const [authLoaded, setAuthLoaded] = useState<boolean>(initialAuthUser !== undefined);
@@ -224,7 +224,7 @@ export function MarketplaceProvider({
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [footCm, setFootCm] = useState('');
   const [adviceForm, setAdviceForm] = useState({
-    firstName: 'Mireille',
+    firstName: '',
     occasion: 'Mariage',
     texture: 'Body wave',
     channel: 'WhatsApp',
@@ -234,19 +234,30 @@ export function MarketplaceProvider({
 
   useEffect(() => {
     try {
+      const validIds = new Set(products.map((p) => p.id));
       const savedCart = localStorage.getItem('rak_next_cart');
       const savedLater = localStorage.getItem('rak_next_saved');
       const savedFavs = localStorage.getItem('rak_next_favs');
       if (savedCart) {
         const parsed = JSON.parse(savedCart) as CartItem[];
-        // Filter out legacy Euro-priced items (< 500 FCFA) after FCFA migration
-        setCart(parsed.filter((item) => item.price >= 500));
+        setCart(
+          parsed.filter((item) => item.price >= 500 && (validIds.size === 0 || validIds.has(item.id)))
+        );
       }
       if (savedLater) {
         const parsed = JSON.parse(savedLater) as CartItem[];
-        setSavedForLater(parsed.filter((item) => item.price >= 500));
+        setSavedForLater(
+          parsed.filter((item) => item.price >= 500 && (validIds.size === 0 || validIds.has(item.id)))
+        );
       }
-      if (savedFavs) setFavs(JSON.parse(savedFavs));
+      if (savedFavs) {
+        const parsedFavs = JSON.parse(savedFavs) as string[];
+        setFavs(
+          Array.isArray(parsedFavs)
+            ? parsedFavs.filter((id) => validIds.size === 0 || validIds.has(id))
+            : []
+        );
+      }
     } catch {
       // ignore storage errors
     }
@@ -593,6 +604,7 @@ export function MarketplaceProvider({
                   <label>Prénom</label>
                   <input
                     required
+                    placeholder="Votre prénom"
                     value={adviceForm.firstName}
                     onChange={(e) => setAdviceForm({ ...adviceForm, firstName: e.target.value })}
                   />
@@ -685,9 +697,11 @@ function SiteShell({
   announcementBar?: string;
 }) {
   const pathname = usePathname();
-  const { cart, authUser, branding, brands, openSizeGuide, openAdviceModal, notify } = useMarketplace();
+  const { cart, authUser, branding, storeSettings, brands, openSizeGuide, openAdviceModal, notify } =
+    useMarketplace();
   const isAdmin = authUser?.role === 'admin';
   const accountHref = isAdmin ? '/admin' : '/compte';
+  const customFooterTagline = storeSettings?.publicPage?.footerTagline?.trim();
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [conciergeOpen, setConciergeOpen] = useState(false);
   const [cookieChoice, setCookieChoice] = useState<'pending' | 'accepted' | 'essential'>('accepted');
@@ -819,9 +833,10 @@ function SiteShell({
                 </Link>
               )}
               <p>
-                Une seule maison, {brands.length} univers :{' '}
-                {brands.map((b) => b.verb.toLowerCase()).join(', ')}. Des produits choisis avec
-                soin et un service attentif.
+                {customFooterTagline ||
+                  `Une seule maison, ${brands.length} univers : ${brands
+                    .map((b) => b.verb.toLowerCase())
+                    .join(', ')}. Des produits choisis avec soin et un service attentif.`}
               </p>
               <div className="foot-brand-logos" aria-label={`Nos ${brands.length} marques`}>
                 {brands.map((brand) => (

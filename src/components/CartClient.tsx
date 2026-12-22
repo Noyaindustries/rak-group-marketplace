@@ -949,7 +949,7 @@ export function CartClient({
             <button type="submit">OK</button>
           </form>
 
-          {activePromoChips.length > 0 ? (
+          {activePromoChips.length > 0 && (
             <div className="cart-promo-chips">
               {activePromoChips.map((pr) => (
                 <button
@@ -962,18 +962,6 @@ export function CartClient({
                 </button>
               ))}
             </div>
-          ) : (
-            <p className="hint">
-              Essayez le code{' '}
-              <button
-                type="button"
-                className="link"
-                onClick={() => applyPromoCode('BIENVENUE')}
-              >
-                <b>BIENVENUE</b>
-              </button>{' '}
-              (−3 000 FCFA)
-            </p>
           )}
 
           <Link href={checkoutHref} className="btn btn-dark btn-block" style={{ marginTop: 14 }}>

@@ -167,17 +167,19 @@ export function LookBuilderClient({
         </div>
       </div>
 
-      <div className="presets">
-        <span className="muted" style={{ alignSelf: 'center', fontSize: 13, marginRight: 4 }}>
-          Looks prêts à porter :
-        </span>
-        {presetList.map((preset) => (
-          <button key={preset.key} type="button" className="preset" onClick={() => applyPreset(preset)}>
-            <Sparkles size={15} color="#B08D57" />
-            {preset.name}
-          </button>
-        ))}
-      </div>
+      {presetList.length > 0 && (
+        <div className="presets">
+          <span className="muted" style={{ alignSelf: 'center', fontSize: 13, marginRight: 4 }}>
+            Looks prêts à porter :
+          </span>
+          {presetList.map((preset) => (
+            <button key={preset.key} type="button" className="preset" onClick={() => applyPreset(preset)}>
+              <Sparkles size={15} color="#B08D57" />
+              {preset.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="look-layout">
         <div>
@@ -197,37 +199,43 @@ export function LookBuilderClient({
                 </div>
 
                 <div className="look-options">
-                  {list.map((p) => {
-                    const bg = p.bg ?? brand.bg;
-                    const active = selected[st.b] === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className={`look-opt ${active ? 'active' : ''}`}
-                        onClick={() => {
-                          if (st.b === 'essence') setEssenceVarIdx(0);
-                          if (st.b === 'hair') setHairLenIdx(0);
-                          setSelected((prev) => ({
-                            ...prev,
-                            [st.b]: prev[st.b] === p.id ? null : p.id,
-                          }));
-                        }}
-                      >
-                        <div
-                          className="a"
-                          style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
+                  {list.length === 0 ? (
+                    <p className="muted" style={{ fontSize: 13.5, gridColumn: '1 / -1' }}>
+                      Nouvelles créations bientôt disponibles dans cet univers.
+                    </p>
+                  ) : (
+                    list.map((p) => {
+                      const bg = p.bg ?? brand.bg;
+                      const active = selected[st.b] === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className={`look-opt ${active ? 'active' : ''}`}
+                          onClick={() => {
+                            if (st.b === 'essence') setEssenceVarIdx(0);
+                            if (st.b === 'hair') setHairLenIdx(0);
+                            setSelected((prev) => ({
+                              ...prev,
+                              [st.b]: prev[st.b] === p.id ? null : p.id,
+                            }));
+                          }}
                         >
-                          <ProductArt product={p} size="62%" />
-                        </div>
-                        <div className="b">
-                          <b>{p.name}</b>
-                          {hasPriceRange(p) ? 'dès ' : ''}
-                          {formatFcfa(priceFrom(p))}
-                        </div>
-                      </button>
-                    );
-                  })}
+                          <div
+                            className="a"
+                            style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
+                          >
+                            <ProductArt product={p} size="62%" />
+                          </div>
+                          <div className="b">
+                            <b>{p.name}</b>
+                            {hasPriceRange(p) ? 'dès ' : ''}
+                            {formatFcfa(priceFrom(p))}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
 
                 {st.b === 'hair' && chosenHair?.lengths && (

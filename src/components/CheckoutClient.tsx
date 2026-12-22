@@ -110,7 +110,7 @@ export function CheckoutClient({
 
   const [shipId, setShipId] = useState<ShippingId>(initialShipId);
   const [payId, setPayId] = useState<PaymentId>('orange-money');
-  const [momoPhone, setMomoPhone] = useState('+225 07 12 34 56 78');
+  const [momoPhone, setMomoPhone] = useState('');
   const [codMode, setCodMode] = useState<CodPaymentMode>('cash');
   const [deliveryNote, setDeliveryNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -120,12 +120,12 @@ export function CheckoutClient({
   const [giftWrap, setGiftWrap] = useState(initialGiftWrap);
   const [giftMessage, setGiftMessage] = useState(initialGiftMsg);
   const [form, setForm] = useState({
-    email: 'mireille.k@email.com',
-    phone: '+225 07 12 34 56 78',
-    firstName: 'Mireille',
-    lastName: 'Kouassi',
-    address: 'Cocody Riviera Palmeraie',
-    zip: '01 BP',
+    email: '',
+    phone: '',
+    firstName: '',
+    lastName: '',
+    address: '',
+    zip: '',
     city: 'Abidjan',
     country: "Côte d'Ivoire",
   });

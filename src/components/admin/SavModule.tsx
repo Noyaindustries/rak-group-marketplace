@@ -228,7 +228,7 @@ export function SavModule({
                 <div className="bo-field">
                   <label>Conseillère assignée</label>
                   <input
-                    defaultValue={a.assignedTo ?? 'Fatou · Experte Rak Hair'}
+                    defaultValue={a.assignedTo ?? "Service Conseil Rak'hair"}
                     onBlur={(e) =>
                       patchAdvice({ id: a.id, assignedTo: e.target.value }, 'Assignation enregistrée.')
                     }

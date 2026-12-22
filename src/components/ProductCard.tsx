@@ -120,12 +120,14 @@ export function ProductCard({ product }: { product: Product }) {
         </span>
         <h3 className="card-name">{product.name}</h3>
         <span className="card-meta">{metaLine()}</span>
-        <span className="card-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <RatingStars rating={product.rating} size={12} />
-          <span>
-            {product.rating.toString().replace('.', ',')} ({product.reviews})
+        {product.reviews > 0 && (
+          <span className="card-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <RatingStars rating={product.rating} size={12} />
+            <span>
+              {product.rating.toString().replace('.', ',')} ({product.reviews})
+            </span>
           </span>
-        </span>
+        )}
         <div className="card-foot">
           <span className="price">
             {hasPriceRange(product) && <small>dès </small>}

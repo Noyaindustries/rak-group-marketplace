@@ -149,9 +149,11 @@ describe('Rak Group Store Persistence (Local FS & Vercel Blob)', () => {
 
     expect(getStoreBackend()).toBe('vercel-blob');
 
-    // Initial cold-start read seeds Blob
+    // Initial cold-start read seeds Blob cleanly with 0 demo products
     const initial = await readDb();
-    expect(initial.products.length).toBeGreaterThanOrEqual(23);
+    expect(initial.products).toEqual([]);
+    expect(initial.orders).toEqual([]);
+    expect(initial.brands).toHaveLength(4);
     expect(fakeBlobStore.size).toBe(1);
 
     // Instance A adds a product
@@ -227,5 +229,90 @@ describe('Rak Group Store Persistence (Local FS & Vercel Blob)', () => {
       db.loyaltyPoints += 50;
     });
     expect(fakeBlobStore.size).toBeLessThanOrEqual(2);
+  });
+
+  it('purges legacy test data once while preserving custom products and uploaded product images', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rak-purge-test-'));
+    try {
+      process.env.RAK_DATA_DIR = tmpDir;
+      const legacyDb = {
+        products: [
+          {
+            id: 'e4-4mkfx',
+            brand: 'essence',
+            cat: 'Parfums',
+            name: 'Teriaq',
+            sub: 'Eau de parfum',
+            shape: 'bottle',
+            c: '#7A3E5C',
+            image: 'https://teststore.public.blob.vercel-storage.com/products/teriaq.png',
+            rating: 5,
+            reviews: 0,
+            stock: 10,
+            desc: 'Parfum réel',
+          },
+          {
+            id: 'e1',
+            brand: 'essence',
+            cat: 'Parfums',
+            name: 'Ambre Sacré',
+            sub: 'Eau de parfum',
+            shape: 'bottle',
+            c: '#B0703F',
+            image: 'https://teststore.public.blob.vercel-storage.com/products/e1-real.jpg',
+            rating: 4.8,
+            reviews: 214,
+            stock: 42,
+            desc: 'Photo réelle importée',
+          },
+          {
+            id: 'h1',
+            brand: 'hair',
+            cat: 'Perruques',
+            name: 'Lace Front Body Wave',
+            sub: 'Perruque',
+            shape: 'wig',
+            c: '#2B1D16',
+            image: '/images/products/h1.png',
+            rating: 4.9,
+            reviews: 156,
+            stock: 16,
+            desc: 'Produit démo non modifié',
+          },
+        ],
+        orders: [{ no: 'RG-2026-10514', total: 161100 }],
+        customers: [{ id: 'cust-1', fullName: 'Mireille Kouassi', email: 'mireille.k@email.com' }],
+        reviews: [{ id: 'rev-1', authorName: 'Fatou D.' }],
+        promotions: [{ id: 'promo-1', code: 'BIENVENUE' }],
+        staffUsers: [
+          { id: 'st-1', name: 'Rokia Traoré', email: 'rokia.admin@rakgroup.com', role: 'super_admin', twoFactorEnabled: true, active: true, lastLoginAt: '' },
+          { id: 'st-admin-rakne', name: "Administrateur Rak'ne", email: 'admin@rakne.com', role: 'super_admin', twoFactorEnabled: true, active: true, lastLoginAt: '' },
+        ],
+        authUsers: [
+          { id: 'usr-mireille', fullName: 'Mireille Kouassi', email: 'mireille.kouassi@example.com', phone: '', city: 'Abidjan', role: 'customer', passwordHash: 'x:y', createdAt: '' },
+          { id: 'usr-admin-rakne', fullName: "Administrateur Rak'ne", email: 'admin@rakne.com', phone: '', city: 'Abidjan', role: 'admin', passwordHash: 'x:y', createdAt: '' },
+        ],
+        storeSettings: { codEnabled: true },
+      };
+      fs.writeFileSync(path.join(tmpDir, 'db.json'), JSON.stringify(legacyDb), 'utf8');
+
+      const cleaned = await readDb();
+      expect(cleaned.storeSettings.testDataPurged).toBe(true);
+      expect(cleaned.products.map((p) => p.id)).toEqual(['e4-4mkfx', 'e1']);
+      expect(cleaned.products.find((p) => p.id === 'e1')?.reviews).toBe(0);
+      expect(cleaned.orders).toEqual([]);
+      expect(cleaned.customers).toEqual([]);
+      expect(cleaned.reviews).toEqual([]);
+      expect(cleaned.promotions).toEqual([]);
+      expect(cleaned.staffUsers.map((s) => s.email)).toEqual(['admin@rakne.com']);
+      expect(cleaned.authUsers.map((u) => u.email)).toEqual(['admin@rakne.com']);
+
+      // Verify persisted file has testDataPurged: true so future real orders are NOT wiped
+      const savedOnDisk = JSON.parse(fs.readFileSync(path.join(tmpDir, 'db.json'), 'utf8'));
+      expect(savedOnDisk.storeSettings.testDataPurged).toBe(true);
+      expect(savedOnDisk.products).toHaveLength(2);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

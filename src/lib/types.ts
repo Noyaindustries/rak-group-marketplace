@@ -365,6 +365,68 @@ export interface BrandIdentity {
   showLogo: boolean;
 }
 
+export interface PublicPromiseCard {
+  image: string;
+  title: string;
+  description: string;
+}
+
+export interface PublicBentoCard {
+  image: string;
+  tag?: string;
+  title: string;
+  description: string;
+  ctaLabel?: string;
+}
+
+export interface PublicFaqItem {
+  q: string;
+  a: string;
+}
+
+export interface PublicPageContent {
+  heroBgImage: string;
+  heroBadge: string;
+  heroTitle: string;
+  heroTitleAccent: string;
+  heroLead: string;
+  heroPrimaryCta: string;
+  heroSecondaryCta: string;
+  promises: [
+    PublicPromiseCard,
+    PublicPromiseCard,
+    PublicPromiseCard,
+    PublicPromiseCard,
+  ];
+  universesEyebrow: string;
+  universesTitle: string;
+  universesTitleAccent: string;
+  universesSubtitle: string;
+  lookBannerEyebrow: string;
+  lookBannerTitle: string;
+  lookBannerTitleAccent: string;
+  lookBannerDesc: string;
+  lookBannerCta: string;
+  lookBannerImages: [string, string, string];
+  showcaseTitle: string;
+  showcaseTitleAccent: string;
+  bentoEyebrow: string;
+  bentoTitle: string;
+  bentoCards: [
+    PublicBentoCard,
+    PublicBentoCard,
+    PublicBentoCard,
+    PublicBentoCard,
+  ];
+  clubEyebrow: string;
+  clubTitle: string;
+  clubDesc: string;
+  faqEyebrow: string;
+  faqTitle: string;
+  faqs: PublicFaqItem[];
+  footerTagline: string;
+}
+
 export interface StoreSettings {
   storeName: string;
   brandName: string;
@@ -395,6 +457,8 @@ export interface StoreSettings {
   codFee?: number;
   codMaxAmount?: number;
   codSeeded?: boolean;
+  testDataPurged?: boolean;
+  publicPage?: Partial<PublicPageContent>;
   paymentMethods: PaymentMethodConfig[];
 }
 

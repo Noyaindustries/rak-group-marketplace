@@ -6,7 +6,8 @@ import { ArrowRight, ChevronLeft, ChevronRight, Crown, Pause, Play } from 'lucid
 import { useMarketplace } from '@/components/MarketplaceContext';
 import { ProductArt } from '@/components/ProductArt';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
-import type { Brand, BrandBanner, BrandId, Product } from '@/lib/types';
+import { resolvePublicPageContent } from '@/lib/public-page';
+import type { Brand, BrandBanner, Product, PublicPageContent } from '@/lib/types';
 
 interface StackEntry {
   brand: Brand;
@@ -23,17 +24,28 @@ const SLIDE_IMAGES: Record<string, string> = {
 export function HeroBgCarousel({
   stackItems,
   banners = [],
+  publicPage,
 }: {
   stackItems: StackEntry[];
   banners?: BrandBanner[];
+  publicPage?: PublicPageContent;
 }) {
-  const { branding } = useMarketplace();
+  const { branding, brands, storeSettings } = useMarketplace();
+  const pageContent = publicPage ?? resolvePublicPageContent(storeSettings);
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
-  const count = stackItems.length || 1;
+  const bgSlides =
+    stackItems.length > 0
+      ? stackItems.map(({ brand, product }) => ({
+          key: `${brand.id}-${product.id}`,
+          brand,
+        }))
+      : brands.map((brand) => ({ key: brand.id, brand }));
+
+  const count = bgSlides.length || 1;
 
   useEffect(() => {
     if (paused || hovered || count <= 1) return;
@@ -81,18 +93,28 @@ export function HeroBgCarousel({
     >
       {/* Background Cinematic Carousel */}
       <div className="hero-bg-layer" aria-hidden="true">
-        {stackItems.map(({ brand }, idx) => (
-          <div
-            key={brand.id}
-            className={`hero-bg-slide ${idx === activeIdx ? 'active' : ''}`}
-          >
+        {pageContent.heroBgImage ? (
+          <div className="hero-bg-slide active">
             <img
-              src={brand.cover || SLIDE_IMAGES[brand.id] || '/images/brands/essence.png'}
+              src={pageContent.heroBgImage}
               alt=""
               className="hero-bg-img"
             />
           </div>
-        ))}
+        ) : (
+          bgSlides.map(({ key, brand }, idx) => (
+            <div
+              key={key}
+              className={`hero-bg-slide ${idx === activeIdx ? 'active' : ''}`}
+            >
+              <img
+                src={brand.cover || SLIDE_IMAGES[brand.id] || '/images/brands/essence.png'}
+                alt=""
+                className="hero-bg-img"
+              />
+            </div>
+          ))
+        )}
         <div className="hero-bg-scrim" />
       </div>
 
@@ -103,25 +125,33 @@ export function HeroBgCarousel({
             <div className="hero-badge hero-badge-glass">
               <Crown size={13} color="#C9A56A" />
               <span>
-                {branding.showName && branding.fullName
-                  ? `${branding.fullName} · Quatre univers`
-                  : 'Quatre univers d’exception'}
+                {pageContent.heroBadge ||
+                  (branding.showName && branding.fullName
+                    ? `${branding.fullName} · Quatre univers`
+                    : 'Quatre univers d’exception')}
               </span>
             </div>
             <h1>
-              L&apos;allure de la tête <em>aux pieds.</em>
+              {pageContent.heroTitle}
+              {pageContent.heroTitleAccent ? (
+                <>
+                  {' '}
+                  <em>{pageContent.heroTitleAccent}</em>
+                </>
+              ) : null}
             </h1>
             <p className="lead">
-              {branding.showName && branding.name
-                ? `${branding.name} réunit quatre marques signatures qui accompagnent votre quotidien et vos grandes occasions : se parfumer, se coiffer, se chausser et sublimer votre table en bio.`
-                : 'Quatre marques signatures qui accompagnent votre quotidien et vos grandes occasions : se parfumer, se coiffer, se chausser et sublimer votre table en bio.'}
+              {pageContent.heroLead ||
+                (branding.showName && branding.name
+                  ? `${branding.name} réunit quatre marques signatures qui accompagnent votre quotidien et vos grandes occasions : se parfumer, se coiffer, se chausser et sublimer votre table en bio.`
+                  : 'Quatre marques signatures qui accompagnent votre quotidien et vos grandes occasions : se parfumer, se coiffer, se chausser et sublimer votre table en bio.')}
             </p>
             <div className="hero-actions">
               <Link className="btn btn-gold" href="/look">
-                Composer mon look <ArrowRight size={17} />
+                {pageContent.heroPrimaryCta || 'Composer mon look'} <ArrowRight size={17} />
               </Link>
               <a className="btn btn-outline hero-btn-ghost" href="#universes">
-                Découvrir les univers
+                {pageContent.heroSecondaryCta || 'Découvrir les univers'}
               </a>
             </div>
           </div>
@@ -149,8 +179,8 @@ export function HeroBgCarousel({
             const isCurrent = idx === activeIdx;
             return (
               <Link
-                key={brand.id}
-                href={`/marques/${brand.id}`}
+                key={`${brand.id}-${product.id}`}
+                href={`/produits/${product.id}`}
                 className={`hero-card ${isCurrent ? 'is-current' : ''}`}
                 style={{ '--card-brand-color': brand.color } as React.CSSProperties}
                 onMouseEnter={() => setActiveIdx(idx)}
@@ -220,13 +250,13 @@ export function HeroBgCarousel({
 
             <div className="hero-carousel-controls">
               <div className="hero-slide-dots" role="tablist" aria-label="Choisir un univers">
-                {stackItems.map(({ brand }, idx) => (
+                {stackItems.map(({ brand, product }, idx) => (
                   <button
-                    key={brand.id}
+                    key={`${brand.id}-${product.id}`}
                     type="button"
                     role="tab"
                     aria-selected={idx === activeIdx}
-                    aria-label={`Afficher ${brand.name}`}
+                    aria-label={`Afficher ${product.name}`}
                     className={`hero-slide-indicator ${idx === activeIdx ? 'active' : ''}`}
                     onClick={() => setActiveIdx(idx)}
                   />

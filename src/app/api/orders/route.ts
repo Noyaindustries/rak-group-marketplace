@@ -228,8 +228,8 @@ export async function POST(request: NextRequest) {
           : PAYMENT_OPTIONS.find((p) => p.id === payId)?.t ||
             customPayMethod?.name ||
             'Orange Money');
-      const customerName = body.customerName?.trim() || 'Mireille Kouassi';
-      const email = body.email?.trim() || 'mireille.k@email.com';
+      const customerName = body.customerName?.trim() || 'Cliente';
+      const email = body.email?.trim() || '';
 
       const order: Order = {
         no: orderNo,
@@ -242,9 +242,9 @@ export async function POST(request: NextRequest) {
         customerName,
         email,
         phone: body.phone?.trim() || '',
-        address: body.address?.trim() || '12 rue des Lilas',
-        city: body.city?.trim() || '75011 Paris',
-        country: body.country?.trim() || 'France',
+        address: body.address?.trim() || '',
+        city: body.city?.trim() || 'Abidjan',
+        country: body.country?.trim() || "Côte d'Ivoire",
         items: snapshots,
         subTotal: totals.sub,
         lookDiscount: totals.look,

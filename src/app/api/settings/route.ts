@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sanitizeBrandLogoUrl } from '@/lib/branding';
 import { sanitizePaymentMethods } from '@/lib/payments';
+import { sanitizePublicPageContent } from '@/lib/public-page';
 import { appendAuditLog, extractActor, mutateDb, readDb } from '@/lib/store';
 import type { StoreSettings } from '@/lib/types';
 
@@ -76,6 +77,12 @@ export async function PUT(request: NextRequest) {
   sanitized.codSeeded = true;
   if (Array.isArray(body.paymentMethods)) {
     sanitized.paymentMethods = sanitizePaymentMethods(body.paymentMethods);
+  }
+  if ('publicPage' in body) {
+    sanitized.publicPage =
+      body.publicPage === null || body.publicPage === undefined
+        ? undefined
+        : sanitizePublicPageContent(body.publicPage);
   }
 
   const settings = await mutateDb((db) => {

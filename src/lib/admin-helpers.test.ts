@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_DB } from '@/data/seed';
+import { FIXTURE_DB } from '@/data/test-fixtures';
 import {
   canAccessModule,
   computeAnalytics,
@@ -9,7 +9,7 @@ import {
 } from './admin-helpers';
 import { calculateTotals, evaluatePromoCode } from './pricing';
 
-const productsById = new Map(INITIAL_DB.products.map((p) => [p.id, p]));
+const productsById = new Map(FIXTURE_DB.products.map((p) => [p.id, p]));
 
 describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
   it('enforces RBAC module permissions and brand lock for all 8 roles', () => {
@@ -52,17 +52,17 @@ describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
       sub,
       items,
       productsById,
-      INITIAL_DB.promotions,
+      FIXTURE_DB.promotions,
       true,
-      INITIAL_DB.storeSettings
+      FIXTURE_DB.storeSettings
     );
     expect(blocked.valid).toBe(false);
 
     // BIENVENUE is stackable with complete look
     const stacked = calculateTotals(items, productsById, {
       promoCode: 'BIENVENUE',
-      promotions: INITIAL_DB.promotions,
-      settings: INITIAL_DB.storeSettings,
+      promotions: FIXTURE_DB.promotions,
+      settings: FIXTURE_DB.storeSettings,
     });
     expect(stacked.look).toBe(21850);
     expect(stacked.promo).toBe(3000);
@@ -73,17 +73,17 @@ describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
       sub,
       items,
       productsById,
-      INITIAL_DB.promotions,
+      FIXTURE_DB.promotions,
       false,
-      INITIAL_DB.storeSettings
+      FIXTURE_DB.storeSettings
     );
     expect(hairOnly.valid).toBe(true);
     expect(hairOnly.discount).toBe(12500);
   });
 
   it('computes accurate group and brand-scoped analytics', () => {
-    const groupStats = computeAnalytics(INITIAL_DB, 'all');
-    expect(groupStats.totalOrders).toBe(INITIAL_DB.orders.length);
+    const groupStats = computeAnalytics(FIXTURE_DB, 'all');
+    expect(groupStats.totalOrders).toBe(FIXTURE_DB.orders.length);
     expect(groupStats.multiBrandRate).toBeGreaterThanOrEqual(20);
     expect(groupStats.stockValue).toBeGreaterThan(0);
     expect(groupStats.monthlySeries.length).toBeGreaterThanOrEqual(3);
@@ -94,7 +94,7 @@ describe('Rak Group Back-Office RBAC, Promotions, Analytics & CSV', () => {
     expect(groupStats.twoFactorRate).toBeGreaterThanOrEqual(0);
     expect(Number.isFinite(groupStats.revenueGrowthPct)).toBe(true);
 
-    const essenceStats = computeAnalytics(INITIAL_DB, 'essence');
+    const essenceStats = computeAnalytics(FIXTURE_DB, 'essence');
     expect(essenceStats.totalRevenue).toBe(groupStats.brandNet.essence);
     expect(groupStats.stockValueByBrand.epices).toBeGreaterThan(0);
   });

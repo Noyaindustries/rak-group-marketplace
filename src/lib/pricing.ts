@@ -272,7 +272,7 @@ export function calculateTotals(
   let promo = 0;
   let forceFreeShip = false;
 
-  if (options.promotions && options.promotions.length > 0) {
+  if (Array.isArray(options.promotions)) {
     const evalRes = evaluatePromoCode(
       promoCode,
       sub,

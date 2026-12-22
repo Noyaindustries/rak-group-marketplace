@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_PRODUCTS } from '@/data/seed';
+import { FIXTURE_PRODUCTS } from '@/data/test-fixtures';
 import {
   COD_PAYMENT_MODES,
   PAYMENT_OPTIONS,
@@ -11,7 +11,7 @@ import {
   variantLabel,
 } from './pricing';
 
-const productsById = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p]));
+const productsById = new Map(FIXTURE_PRODUCTS.map((p) => [p.id, p]));
 
 describe('Rak Group business rules (FCFA)', () => {
   it('computes dynamic pricing for Rak Hair length x density', () => {

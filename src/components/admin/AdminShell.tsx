@@ -112,7 +112,7 @@ const MODULE_META: Record<
     icon: <Headphones size={18} />,
   },
   content: {
-    label: 'Contenus, Looks & Avis',
+    label: 'Page publique & Contenus',
     section: 'Croissance',
     icon: <FileText size={18} />,
   },

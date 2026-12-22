@@ -591,43 +591,45 @@ export function PublicHeader({
                       Créer mon look sur mesure <ArrowRight size={16} />
                     </Link>
                   </div>
-                  <div className="ux-mega-presets">
-                    <span className="ux-mega-subhead">Looks prêts à porter</span>
-                    <div className="ux-preset-grid">
-                      {(Object.keys(LOOK_PRESETS) as Array<keyof typeof LOOK_PRESETS>).map((key) => {
-                        const preset = LOOK_PRESETS[key];
-                        const pHair = byId.get(preset.hair);
-                        const pEssence = byId.get(preset.essence);
-                        const pSandale = byId.get(preset.sandale);
-                        return (
-                          <Link
-                            key={key}
-                            href={`/look?preset=${key}`}
-                            className="ux-preset-card"
-                            onClick={() => setActiveMega(null)}
-                          >
-                            <div className="ux-preset-info">
-                              <b>{preset.name}</b>
-                              <span>
-                                {pHair?.name} · {pEssence?.name}
-                              </span>
-                            </div>
-                            <div className="ux-preset-thumbs" aria-hidden="true">
-                              {[pHair, pEssence, pSandale].map(
-                                (prod, idx) =>
-                                  prod && (
-                                    <span key={`${prod.id}-${idx}`} className="ux-preset-thumb">
-                                      <ProductArt product={prod} />
-                                    </span>
-                                  )
-                              )}
-                            </div>
-                            <ChevronRight size={15} />
-                          </Link>
-                        );
-                      })}
+                  {Object.keys(LOOK_PRESETS).length > 0 && (
+                    <div className="ux-mega-presets">
+                      <span className="ux-mega-subhead">Looks prêts à porter</span>
+                      <div className="ux-preset-grid">
+                        {(Object.keys(LOOK_PRESETS) as Array<keyof typeof LOOK_PRESETS>).map((key) => {
+                          const preset = LOOK_PRESETS[key];
+                          const pHair = byId.get(preset.hair);
+                          const pEssence = byId.get(preset.essence);
+                          const pSandale = byId.get(preset.sandale);
+                          return (
+                            <Link
+                              key={key}
+                              href={`/look?preset=${key}`}
+                              className="ux-preset-card"
+                              onClick={() => setActiveMega(null)}
+                            >
+                              <div className="ux-preset-info">
+                                <b>{preset.name}</b>
+                                <span>
+                                  {pHair?.name} · {pEssence?.name}
+                                </span>
+                              </div>
+                              <div className="ux-preset-thumbs" aria-hidden="true">
+                                {[pHair, pEssence, pSandale].map(
+                                  (prod, idx) =>
+                                    prod && (
+                                      <span key={`${prod.id}-${idx}`} className="ux-preset-thumb">
+                                        <ProductArt product={prod} />
+                                      </span>
+                                    )
+                                )}
+                              </div>
+                              <ChevronRight size={15} />
+                            </Link>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -659,23 +661,23 @@ export function PublicHeader({
                     </div>
                   </div>
                   <div>
-                    <span className="ux-mega-subhead">À découvrir</span>
+                    <span className="ux-mega-subhead">Nos univers</span>
                     <div className="ux-maison-links">
-                      <Link href="/produits/e5" onClick={() => setActiveMega(null)}>
-                        <b>Coffrets à offrir</b>
-                        <span>Emballage cadeau &amp; message inclus</span>
+                      <Link href="/marques/essence" onClick={() => setActiveMega(null)}>
+                        <b>Rak&apos;Essence</b>
+                        <span>Parfums, brumes &amp; coffrets signature</span>
                       </Link>
-                      <Link href="/produits/e6" onClick={() => setActiveMega(null)}>
-                        <b>Packs découverte</b>
-                        <span>6 échantillons remboursés en bon d&apos;achat</span>
+                      <Link href="/marques/hair" onClick={() => setActiveMega(null)}>
+                        <b>Rak&apos;hair</b>
+                        <span>Perruques, mèches &amp; soins capillaires</span>
                       </Link>
-                      <Link href="/produits/p4" onClick={() => setActiveMega(null)}>
-                        <b>Coffrets Vos Épices 100% BIO</b>
+                      <Link href="/marques/sandale" onClick={() => setActiveMega(null)}>
+                        <b>Mô Sandales</b>
+                        <span>Sandales, mules &amp; séries limitées</span>
+                      </Link>
+                      <Link href="/marques/epices" onClick={() => setActiveMega(null)}>
+                        <b>Vos Épices 100% BIO</b>
                         <span>Épices pures &amp; mélanges artisanaux by Rak&apos;ne</span>
-                      </Link>
-                      <Link href="/produits/s5" onClick={() => setActiveMega(null)}>
-                        <b>Séries limitées numérotées</b>
-                        <span>Petites éditions exclusives Mô Sandales</span>
                       </Link>
                     </div>
                   </div>

@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { DEFAULT_STORE_SETTINGS, INITIAL_DB } from '@/data/seed';
 import { deriveBrandPalette } from './brands';
 import { DEFAULT_PAYMENT_METHODS, sanitizePaymentMethods } from './payments';
+import { sanitizePublicPageContent } from './public-page';
 import { isBlobConfigured } from './storage';
 import type { AdminRole, AuditLog, Brand, StoreDb, StoreSettings } from './types';
 
@@ -74,16 +75,76 @@ function mergeMissingBrand<T extends { brand?: string }>(
   return [...existing, ...seeded.filter((item) => item.brand === brand)];
 }
 
+const LEGACY_DEMO_PRODUCT_IDS = new Set([
+  'e1',
+  'e2',
+  'e3',
+  'e4',
+  'e5',
+  'e6',
+  'e7',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  's1',
+  's2',
+  's3',
+  's4',
+  's5',
+  's6',
+  'p1',
+  'p2',
+  'p3',
+  'p4',
+]);
+
+const LEGACY_DEMO_AUTH_EMAILS = new Set([
+  'mireille.kouassi@example.com',
+  'admin@rakgroup.com',
+]);
+
+const LEGACY_DEMO_STAFF_IDS = new Set([
+  'st-1',
+  'st-2',
+  'st-3',
+  'st-4',
+  'st-5',
+  'st-6',
+  'st-7',
+  'st-8',
+]);
+
 function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
   const seed = cloneSeed();
-  const baseProducts =
-    Array.isArray(rawDb.products) && rawDb.products.length ? rawDb.products : seed.products;
+  const rawSettings: Partial<StoreSettings> = rawDb.storeSettings ?? {};
+  const needsTestDataPurge = rawSettings.testDataPurged !== true;
+
+  const rawProducts = Array.isArray(rawDb.products) ? rawDb.products : seed.products;
+  const baseProducts = needsTestDataPurge
+    ? rawProducts
+        .filter((p) => {
+          if (!LEGACY_DEMO_PRODUCT_IDS.has(p.id)) return true;
+          return Boolean(p.image && !p.image.startsWith('/images/products/'));
+        })
+        .map((p) => (LEGACY_DEMO_PRODUCT_IDS.has(p.id) ? { ...p, reviews: 0 } : p))
+    : rawProducts;
+
   const baseCategories =
     Array.isArray(rawDb.categories) && rawDb.categories.length ? rawDb.categories : seed.categories;
-  const baseBlogPosts = Array.isArray(rawDb.blogPosts) ? rawDb.blogPosts : seed.blogPosts;
+  const baseBlogPosts = needsTestDataPurge
+    ? []
+    : Array.isArray(rawDb.blogPosts)
+      ? rawDb.blogPosts
+      : seed.blogPosts;
   const baseBanners = Array.isArray(rawDb.brandBanners) ? rawDb.brandBanners : seed.brandBanners;
-  const baseReviews = Array.isArray(rawDb.reviews) ? rawDb.reviews : seed.reviews;
-  const baseStaff = Array.isArray(rawDb.staffUsers) ? rawDb.staffUsers : seed.staffUsers;
+  const baseReviews = needsTestDataPurge
+    ? []
+    : Array.isArray(rawDb.reviews)
+      ? rawDb.reviews
+      : seed.reviews;
 
   const hydratedBrands: Brand[] =
     Array.isArray(rawDb.brands) && rawDb.brands.length
@@ -107,7 +168,6 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
         })
       : seed.brands;
 
-  const rawSettings: Partial<StoreSettings> = rawDb.storeSettings ?? {};
   const sanitizedPaymentMethods = Array.isArray(rawSettings.paymentMethods)
     ? sanitizePaymentMethods(rawSettings.paymentMethods)
     : DEFAULT_PAYMENT_METHODS.map((m) => ({ ...m }));
@@ -165,55 +225,111 @@ function hydrateDb(rawDb: Partial<StoreDb>): StoreDb {
         ? Math.max(0, Math.round(rawSettings.codMaxAmount))
         : 0,
     codSeeded: true,
+    testDataPurged: true,
+    publicPage: rawSettings.publicPage
+      ? sanitizePublicPageContent(rawSettings.publicPage)
+      : undefined,
     paymentMethods: sanitizedPaymentMethods,
   };
 
-  const baseAuthUsers =
+  const rawAuthUsers =
     Array.isArray(rawDb.authUsers) && rawDb.authUsers.length
       ? rawDb.authUsers
       : seed.authUsers;
-  const mergedAuthUsers = baseAuthUsers.some(
+  const filteredAuthUsers = needsTestDataPurge
+    ? rawAuthUsers.filter((u) => !LEGACY_DEMO_AUTH_EMAILS.has(u.email.toLowerCase()))
+    : rawAuthUsers;
+  const mergedAuthUsers = filteredAuthUsers.some(
     (u) => u.email.toLowerCase() === 'admin@rakne.com'
   )
-    ? baseAuthUsers
+    ? filteredAuthUsers
     : [
-        ...baseAuthUsers,
+        ...filteredAuthUsers,
         ...seed.authUsers.filter((u) => u.email.toLowerCase() === 'admin@rakne.com'),
       ];
 
-  let mergedStaff = baseStaff.some((s) => s.role === 'manager_epices')
-    ? baseStaff
-    : [...baseStaff, ...seed.staffUsers.filter((s) => s.role === 'manager_epices')];
-  if (!mergedStaff.some((s) => s.email.toLowerCase() === 'admin@rakne.com')) {
-    mergedStaff = [
-      ...mergedStaff,
-      ...seed.staffUsers.filter((s) => s.email.toLowerCase() === 'admin@rakne.com'),
-    ];
-  }
+  const rawStaff = Array.isArray(rawDb.staffUsers) ? rawDb.staffUsers : seed.staffUsers;
+  const filteredStaff = needsTestDataPurge
+    ? rawStaff.filter((s) => !LEGACY_DEMO_STAFF_IDS.has(s.id))
+    : rawStaff;
+  const mergedStaff = filteredStaff.some((s) => s.email.toLowerCase() === 'admin@rakne.com')
+    ? filteredStaff
+    : [
+        ...filteredStaff,
+        ...seed.staffUsers.filter((s) => s.email.toLowerCase() === 'admin@rakne.com'),
+      ];
 
   return {
     brands: hydratedBrands,
-    products: mergeMissingBrand(baseProducts, seed.products, 'epices'),
+    products: baseProducts,
     categories: mergeMissingBrand(baseCategories, seed.categories, 'epices'),
     authUsers: mergedAuthUsers,
-    orders: Array.isArray(rawDb.orders) ? rawDb.orders : seed.orders,
-    savTickets: Array.isArray(rawDb.savTickets) ? rawDb.savTickets : seed.savTickets,
-    adviceRequests: Array.isArray(rawDb.adviceRequests) ? rawDb.adviceRequests : seed.adviceRequests,
-    beautyProfile: rawDb.beautyProfile ?? seed.beautyProfile,
-    addresses: Array.isArray(rawDb.addresses) ? rawDb.addresses : seed.addresses,
-    loyaltyPoints: typeof rawDb.loyaltyPoints === 'number' ? rawDb.loyaltyPoints : seed.loyaltyPoints,
-    promotions: Array.isArray(rawDb.promotions) ? rawDb.promotions : seed.promotions,
-    flashSales: Array.isArray(rawDb.flashSales) ? rawDb.flashSales : seed.flashSales,
+    orders: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.orders)
+        ? rawDb.orders
+        : seed.orders,
+    savTickets: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.savTickets)
+        ? rawDb.savTickets
+        : seed.savTickets,
+    adviceRequests: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.adviceRequests)
+        ? rawDb.adviceRequests
+        : seed.adviceRequests,
+    beautyProfile: needsTestDataPurge ? seed.beautyProfile : (rawDb.beautyProfile ?? seed.beautyProfile),
+    addresses: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.addresses)
+        ? rawDb.addresses
+        : seed.addresses,
+    loyaltyPoints: needsTestDataPurge
+      ? 0
+      : typeof rawDb.loyaltyPoints === 'number'
+        ? rawDb.loyaltyPoints
+        : seed.loyaltyPoints,
+    promotions: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.promotions)
+        ? rawDb.promotions
+        : seed.promotions,
+    flashSales: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.flashSales)
+        ? rawDb.flashSales
+        : seed.flashSales,
     storeSettings: mergedSettings,
-    stockMovements: Array.isArray(rawDb.stockMovements) ? rawDb.stockMovements : seed.stockMovements,
-    stockAlerts: Array.isArray(rawDb.stockAlerts) ? rawDb.stockAlerts : seed.stockAlerts,
-    customers: Array.isArray(rawDb.customers) ? rawDb.customers : seed.customers,
-    looks: Array.isArray(rawDb.looks) ? rawDb.looks : seed.looks,
-    blogPosts: mergeMissingBrand(baseBlogPosts, seed.blogPosts, 'epices'),
+    stockMovements: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.stockMovements)
+        ? rawDb.stockMovements
+        : seed.stockMovements,
+    stockAlerts: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.stockAlerts)
+        ? rawDb.stockAlerts
+        : seed.stockAlerts,
+    customers: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.customers)
+        ? rawDb.customers
+        : seed.customers,
+    looks: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.looks)
+        ? rawDb.looks
+        : seed.looks,
+    blogPosts: baseBlogPosts,
     brandBanners: mergeMissingBrand(baseBanners, seed.brandBanners, 'epices'),
-    reviews: mergeMissingBrand(baseReviews, seed.reviews, 'epices'),
+    reviews: baseReviews,
     staffUsers: mergedStaff,
-    auditLogs: Array.isArray(rawDb.auditLogs) ? rawDb.auditLogs : seed.auditLogs,
+    auditLogs: needsTestDataPurge
+      ? []
+      : Array.isArray(rawDb.auditLogs)
+        ? rawDb.auditLogs
+        : seed.auditLogs,
   };
 }
 
@@ -239,7 +355,15 @@ function readFsDb(): StoreDb {
     }
     const raw = fs.readFileSync(dbPath, 'utf8');
     const parsed = JSON.parse(raw) as Partial<StoreDb>;
-    return hydrateDb(parsed);
+    const hydrated = hydrateDb(parsed);
+    if (parsed.storeSettings?.testDataPurged !== true) {
+      try {
+        writeFsDb(hydrated);
+      } catch {
+        // read-only environment fallback
+      }
+    }
+    return hydrated;
   } catch {
     return cloneSeed();
   }
@@ -340,7 +464,15 @@ async function readBlobDbWithSnapshots(): Promise<{
   const latest = snapshots[0];
   if (blobMemCache && blobMemCache.url === latest.url) {
     const parsed = JSON.parse(blobMemCache.rawJson) as Partial<StoreDb>;
-    return { db: hydrateDb(parsed), snapshots };
+    const hydrated = hydrateDb(parsed);
+    if (parsed.storeSettings?.testDataPurged !== true) {
+      try {
+        await writeBlobDb(hydrated, snapshots);
+      } catch {
+        // non-fatal migration persist error
+      }
+    }
+    return { db: hydrated, snapshots };
   }
 
   let rawJson: string | null = null;
@@ -363,7 +495,15 @@ async function readBlobDbWithSnapshots(): Promise<{
 
   blobMemCache = { url: latest.url, rawJson };
   const parsed = JSON.parse(rawJson) as Partial<StoreDb>;
-  return { db: hydrateDb(parsed), snapshots };
+  const hydrated = hydrateDb(parsed);
+  if (parsed.storeSettings?.testDataPurged !== true) {
+    try {
+      await writeBlobDb(hydrated, snapshots);
+    } catch {
+      // non-fatal migration persist error
+    }
+  }
+  return { db: hydrated, snapshots };
 }
 
 export async function readDb(): Promise<StoreDb> {

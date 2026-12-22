@@ -27,7 +27,8 @@ import {
   unitPrice,
   variantLabel,
 } from '@/lib/pricing';
-import type { CuratedLook, Product } from '@/lib/types';
+import { resolvePublicPageContent } from '@/lib/public-page';
+import type { CuratedLook, Product, PublicPageContent } from '@/lib/types';
 import { useMarketplace } from './MarketplaceContext';
 import { ProductArt } from './ProductArt';
 import { AnimatedCounter, ScrollReveal } from './ScrollReveal';
@@ -37,10 +38,12 @@ import { AnimatedCounter, ScrollReveal } from './ScrollReveal';
  * ========================================================================== */
 export function MaisonStatsBand({
   productCount,
+  brandCount = 4,
   lookDiscountPct,
   reviewsCount,
 }: {
   productCount: number;
+  brandCount?: number;
   lookDiscountPct: number;
   reviewsCount: number;
 }) {
@@ -51,15 +54,25 @@ export function MaisonStatsBand({
           <div className="home-section-frame home-section-frame-tight">
             <div className="home-stats-band">
           <div className="home-stat-item">
-            <span className="eyebrow" style={{ color: '#E2C48B' }}>
-              Satisfaction vérifiée
-            </span>
-            <b>
-              <AnimatedCounter end={4.8} decimals={1} suffix="/5" />
-            </b>
-            <small>
-              <AnimatedCounter end={reviewsCount} suffix="+" /> avis authentiques
-            </small>
+            {reviewsCount > 0 ? (
+              <>
+                <span className="eyebrow" style={{ color: '#E2C48B' }}>
+                  Satisfaction vérifiée
+                </span>
+                <b>
+                  <AnimatedCounter end={reviewsCount} /> avis
+                </b>
+                <small>Avis clients vérifiés</small>
+              </>
+            ) : (
+              <>
+                <span className="eyebrow" style={{ color: '#E2C48B' }}>
+                  Engagement Maison
+                </span>
+                <b>100 %</b>
+                <small>Créations authentiques &amp; sélectionnées</small>
+              </>
+            )}
           </div>
 
           <div className="home-stat-item">
@@ -67,10 +80,10 @@ export function MaisonStatsBand({
               Maisons réunies
             </span>
             <b>
-              <AnimatedCounter end={3} /> Univers
+              <AnimatedCounter end={brandCount} /> Univers
             </b>
             <small>
-              <AnimatedCounter end={productCount} /> créations curatées
+              <AnimatedCounter end={productCount} /> création{productCount > 1 ? 's' : ''} en ligne
             </small>
           </div>
 
@@ -115,9 +128,9 @@ export function InteractiveRitualBuilder({
   const [selectedSlug, setSelectedSlug] = useState<string>(looks[0]?.slug ?? 'soiree');
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const fallbackHair = products.find((p) => p.brand === 'hair') ?? products[0];
-  const fallbackEssence = products.find((p) => p.brand === 'essence') ?? products[0];
-  const fallbackSandale = products.find((p) => p.brand === 'sandale') ?? products[0];
+  const fallbackHair = products.find((p) => p.brand === 'hair');
+  const fallbackEssence = products.find((p) => p.brand === 'essence');
+  const fallbackSandale = products.find((p) => p.brand === 'sandale');
 
   const activeLook =
     looks.find((l) => l.slug === selectedSlug) ?? looks[0] ?? null;
@@ -126,13 +139,12 @@ export function InteractiveRitualBuilder({
     const hair = (activeLook && byId.get(activeLook.hairId)) || fallbackHair;
     const essence = (activeLook && byId.get(activeLook.essenceId)) || fallbackEssence;
     const sandale = (activeLook && byId.get(activeLook.sandaleId)) || fallbackSandale;
+    if (!hair || !essence || !sandale) return [];
     return [
       { step: '01', zone: 'La Tête', brand: getBrandOrFallback('hair', brandMap), product: hair },
       { step: '02', zone: 'Le Sillage', brand: getBrandOrFallback('essence', brandMap), product: essence },
       { step: '03', zone: 'Les Pieds', brand: getBrandOrFallback('sandale', brandMap), product: sandale },
-    ].filter((item): item is { step: string; zone: string; brand: ReturnType<typeof getBrandOrFallback>; product: Product } =>
-      Boolean(item.product)
-    );
+    ];
   }, [activeLook, byId, fallbackEssence, fallbackHair, fallbackSandale, brandMap]);
 
   const rawTotal = ritualItems.reduce(
@@ -285,15 +297,10 @@ export function LimitedEditionsSpotlight({ products }: { products: Product[] }) 
   const { addToCart, openCartDrawer, brandMap } = useMarketplace();
 
   const featuredList = useMemo(() => {
-    const priorityIds = ['s5', 'e5', 'h1', 's6'];
     const picked: Product[] = [];
-    for (const id of priorityIds) {
-      const found = products.find((p) => p.id === id);
-      if (found) picked.push(found);
-    }
     for (const p of products) {
       if (picked.length >= 4) break;
-      if (!picked.some((x) => x.id === p.id) && (p.limited || p.cat === 'Coffrets' || p.badge)) {
+      if (p.limited || p.cat === 'Coffrets' || p.badge) {
         picked.push(p);
       }
     }
@@ -435,8 +442,14 @@ export function LimitedEditionsSpotlight({ products }: { products: Product[] }) 
 /* ============================================================================
  * 4. SAVOIR-FAIRE EDITORIAL BENTO GRID
  * ========================================================================== */
-export function SavoirFaireBentoSection() {
-  const { openAdviceModal, openSizeGuide } = useMarketplace();
+export function SavoirFaireBentoSection({
+  publicPage,
+}: {
+  publicPage?: PublicPageContent;
+}) {
+  const { openAdviceModal, openSizeGuide, storeSettings } = useMarketplace();
+  const pageContent = publicPage ?? resolvePublicPageContent(storeSettings);
+  const [b0, b1, b2, b3] = pageContent.bentoCards;
 
   return (
     <ScrollReveal variant="up">
@@ -445,83 +458,79 @@ export function SavoirFaireBentoSection() {
           <div className="home-section-frame">
           <div className="section-head">
             <div>
-              <div className="eyebrow">Atelier &amp; Transparence</div>
-              <h2>Savoir-faire d&apos;exception &amp; accompagnement</h2>
+              <div className="eyebrow">{pageContent.bentoEyebrow}</div>
+              <h2>{pageContent.bentoTitle}</h2>
             </div>
             <Link href="/maison" className="link">
-              Découvrir la Maison Rak →
+              Découvrir la Maison →
             </Link>
           </div>
 
           <div className="home-bento-grid">
             <div className="home-bento-card home-bento-tall">
-              <img src="/images/brands/essence.png" alt="Parfumerie Rak'Essence" />
+              <img src={b0.image} alt={b0.title} />
               <div className="home-bento-overlay" />
               <div className="home-bento-content">
-                <span className="home-bento-tag" style={{ background: getBrandOrFallback('essence').color }}>
-                  Rak&apos;Essence
-                </span>
-                <h3>Sillages haute concentration</h3>
-                <p>
-                  Notes de tête, de cœur et de fond détaillées sur chaque création pour choisir
-                  votre signature olfactive sans hésiter.
-                </p>
+                {b0.tag && (
+                  <span className="home-bento-tag" style={{ background: getBrandOrFallback('essence').color }}>
+                    {b0.tag}
+                  </span>
+                )}
+                <h3>{b0.title}</h3>
+                <p>{b0.description}</p>
                 <Link href="/marques/essence" className="home-bento-link">
-                  Explorer les parfums <ArrowRight size={14} />
+                  {b0.ctaLabel || 'Explorer les parfums'} <ArrowRight size={14} />
                 </Link>
               </div>
             </div>
 
             <div className="home-bento-card">
-              <img src="/images/brands/hair.png" alt="Coiffures Rak'hair" />
+              <img src={b1.image} alt={b1.title} />
               <div className="home-bento-overlay" />
               <div className="home-bento-content">
-                <span className="home-bento-tag" style={{ background: getBrandOrFallback('hair').color }}>
-                  Rak&apos;hair · Service Conseil
-                </span>
-                <h3>Longueur &amp; densité certifiées</h3>
-                <p>
-                  150 %, 180 % ou 250 % — nos expertes vous guident gratuitement sous 24 h.
-                </p>
+                {b1.tag && (
+                  <span className="home-bento-tag" style={{ background: getBrandOrFallback('hair').color }}>
+                    {b1.tag}
+                  </span>
+                )}
+                <h3>{b1.title}</h3>
+                <p>{b1.description}</p>
                 <button
                   type="button"
                   className="home-bento-btn"
                   onClick={() => openAdviceModal()}
                 >
-                  <MessageCircle size={14} /> Demander un conseil gratuit
+                  <MessageCircle size={14} /> {b1.ctaLabel || 'Demander un conseil gratuit'}
                 </button>
               </div>
             </div>
 
             <div className="home-bento-card">
-              <img src="/images/brands/sandale.png" alt="Chaussures Mô Sandales" />
+              <img src={b2.image} alt={b2.title} />
               <div className="home-bento-overlay" />
               <div className="home-bento-content">
-                <span className="home-bento-tag" style={{ background: getBrandOrFallback('sandale').color }}>
-                  Mô Sandales · Sur-mesure
-                </span>
-                <h3>Pointure juste &amp; échange offert</h3>
-                <p>
-                  Mesurez votre pied en cm avec notre calculateur instantané EU / UK / US.
-                </p>
+                {b2.tag && (
+                  <span className="home-bento-tag" style={{ background: getBrandOrFallback('sandale').color }}>
+                    {b2.tag}
+                  </span>
+                )}
+                <h3>{b2.title}</h3>
+                <p>{b2.description}</p>
                 <button type="button" className="home-bento-btn" onClick={openSizeGuide}>
-                  <Ruler size={14} /> Ouvrir le guide pointures
+                  <Ruler size={14} /> {b2.ctaLabel || 'Ouvrir le guide pointures'}
                 </button>
               </div>
             </div>
 
             <div className="home-bento-card home-bento-concierge">
-              <img src="/images/products/e5.png" alt="Coffret cadeau signature Rak Group" />
+              <img src={b3.image} alt={b3.title} />
               <div className="home-bento-overlay home-bento-overlay-strong" />
               <div className="home-bento-concierge-inner">
-                <h3>Écrin cadeau &amp; carte manuscrite</h3>
-                <p>
-                  Option emballage premium disponible dans votre panier unique, avec suivi en temps
-                  réel et points fidélité cumulés.
-                </p>
+                <h3>{b3.title}</h3>
+                <p>{b3.description}</p>
                 <div className="home-bento-perks">
                   <span>
-                    <ShieldCheck size={14} color="#52B79A" /> Paiement protégé 3-D Secure &amp; Mobile Money
+                    <ShieldCheck size={14} color="#52B79A" /> Paiement sécurisé Orange Money, Wave &amp; à la livraison
                   </span>
                   <span>
                     <Truck size={14} color="#E2C48B" /> Suivi centralisé pour nos 4 univers
@@ -543,37 +552,17 @@ export function SavoirFaireBentoSection() {
 /* ============================================================================
  * 5. PRIVILEGE LOYALTY SIMULATOR + EXPRESS ANIMATED FAQ
  * ========================================================================== */
-const EXPRESS_FAQS = [
-  {
-    q: 'Comment fonctionne la remise −10 % Look complet ?',
-    a: "Dès que votre panier réunit au moins un article de chacune des trois maisons (Rak'Essence, Rak Hair et Mo Sandale), la remise de 10 % s'applique automatiquement au total, en une seule transaction.",
-  },
-  {
-    q: 'Quels sont les délais et frais de livraison ?',
-    a: 'La livraison à domicile (2 à 3 jours ouvrés) et le point relais sont offerts dès 40 000 FCFA. Une option Express 24 h est disponible pour toute commande validée avant 13 h, ainsi que le retrait en boutique prêt en 2 h.',
-  },
-  {
-    q: 'Puis-je échanger une paire Mo Sandale si la pointure ne convient pas ?',
-    a: "Oui. Si la pointure ne convient pas, le premier échange de pointure est simplifié et offert sur présentation de la paire non portée en extérieur.",
-  },
-  {
-    q: 'Comment recevoir un avis personnalisé avant de commander une perruque Rak Hair ?',
-    a: 'Cliquez sur « Conseil Rak Hair » à tout moment depuis le menu ou une fiche produit : nos spécialistes vous conseillent sur la texture, la longueur et la densité sous 24 h ouvrées par WhatsApp, visio ou e-mail.',
-  },
-  {
-    q: 'Quels moyens de paiement acceptez-vous ?',
-    a: 'Vous réglez vos trois univers en un seul paiement sécurisé via Mobile Money (Orange Money, Wave, MTN MoMo), Carte bancaire (Visa, Mastercard 3-D Secure), PayPal ou paiement en 3× sans frais dès 60 000 FCFA.',
-  },
-];
-
 export function PrivilegeClubAndFaqSection({
   loyaltyFcfaPerPoint,
   lookDiscountPct,
+  publicPage,
 }: {
   loyaltyFcfaPerPoint: number;
   lookDiscountPct: number;
+  publicPage?: PublicPageContent;
 }) {
-  const { notify } = useMarketplace();
+  const { notify, storeSettings } = useMarketplace();
+  const pageContent = publicPage ?? resolvePublicPageContent(storeSettings);
   const [simAmount, setSimAmount] = useState(120000);
   const [vipEmail, setVipEmail] = useState('');
   const [vipJoined, setVipJoined] = useState(false);
@@ -593,7 +582,7 @@ export function PrivilegeClubAndFaqSection({
     if (!vipEmail.trim()) return;
     setVipJoined(true);
     setVipEmail('');
-    notify('Bienvenue dans le Cercle Privilège Rak Group.');
+    notify('Bienvenue dans le Cercle Privilège.');
   }
 
   return (
@@ -605,13 +594,10 @@ export function PrivilegeClubAndFaqSection({
             {/* Left: Interactive Loyalty & Cercle Prive Card */}
             <div className="home-club-card">
               <div className="eyebrow" style={{ color: '#E2C48B', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Award size={13} /> Club Privilège Unifié
+                <Award size={13} /> {pageContent.clubEyebrow}
               </div>
-              <h3>Simulez vos avantages fidélité</h3>
-              <p>
-                Chaque franc dépensé dans l&apos;un de nos trois univers crédite votre compte
-                unique Rak Group.
-              </p>
+              <h3>{pageContent.clubTitle}</h3>
+              <p>{pageContent.clubDesc}</p>
 
               <div className="home-sim-box">
                 <div className="home-sim-head">
@@ -675,9 +661,9 @@ export function PrivilegeClubAndFaqSection({
               <div className="home-faq-head">
                 <div>
                   <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <HelpCircle size={13} color="#7A3E5C" /> Questions fréquentes
+                    <HelpCircle size={13} color="#7A3E5C" /> {pageContent.faqEyebrow}
                   </div>
-                  <h3>Tout comprendre en un coup d&apos;œil</h3>
+                  <h3>{pageContent.faqTitle}</h3>
                 </div>
                 <Link href="/aide" className="link">
                   Centre d&apos;aide →
@@ -685,10 +671,10 @@ export function PrivilegeClubAndFaqSection({
               </div>
 
               <div className="home-faq-list">
-                {EXPRESS_FAQS.map((item, idx) => {
+                {pageContent.faqs.map((item, idx) => {
                   const isOpen = openFaq === idx;
                   return (
-                    <div key={item.q} className={`home-faq-item${isOpen ? ' is-open' : ''}`}>
+                    <div key={`${item.q}-${idx}`} className={`home-faq-item${isOpen ? ' is-open' : ''}`}>
                       <button
                         type="button"
                         aria-expanded={isOpen}

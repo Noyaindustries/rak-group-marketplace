@@ -31,7 +31,7 @@ export const ALL_ADMIN_MODULES: Array<{ id: AdminModuleId; label: string }> = [
   { id: 'promotions', label: 'Promotions & Look' },
   { id: 'customers', label: 'Clientes (CRM) & Fidélité' },
   { id: 'sav', label: 'SAV, Retours & Conseils' },
-  { id: 'content', label: 'Contenus, Looks & Avis' },
+  { id: 'content', label: 'Page publique & Contenus' },
   { id: 'team', label: 'Équipe, Rôles & Audit' },
   { id: 'settings', label: 'Paramètres' },
 ];

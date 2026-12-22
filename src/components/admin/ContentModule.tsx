@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { FileText, Megaphone, MessageSquare, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
+import { FileText, Layout, Megaphone, MessageSquare, Plus, Sparkles, Star, Trash2, X } from 'lucide-react';
 import { ProductArt } from '@/components/ProductArt';
 import { getBrandOrFallback, sortBrands } from '@/lib/brands';
 import { formatFcfa, priceFrom } from '@/lib/pricing';
 import type { BlogPost, BrandBanner, BrandId, ProductReview } from '@/lib/types';
 import type { AdminContextProps } from './AdminShell';
+import { PublicPageEditor } from './PublicPageEditor';
 
 export function ContentModule({
   db,
@@ -16,12 +17,12 @@ export function ContentModule({
   refreshDb,
   notify,
 }: AdminContextProps) {
-  const [subTab, setSubTab] = useState<'looks' | 'banners' | 'blog' | 'reviews'>(
-    isBrandLocked ? 'banners' : 'looks'
+  const [subTab, setSubTab] = useState<'homepage' | 'looks' | 'banners' | 'blog' | 'reviews'>(
+    isBrandLocked ? 'banners' : 'homepage'
   );
 
   useEffect(() => {
-    if (isBrandLocked && subTab === 'looks') {
+    if (isBrandLocked && (subTab === 'looks' || subTab === 'homepage')) {
       setSubTab('banners');
     }
   }, [isBrandLocked, subTab]);
@@ -166,6 +167,15 @@ export function ContentModule({
         {!isBrandLocked && (
           <button
             type="button"
+            className={`bo-subtab ${subTab === 'homepage' ? 'active' : ''}`}
+            onClick={() => setSubTab('homepage')}
+          >
+            <Layout size={15} /> Page publique (Textes &amp; Images)
+          </button>
+        )}
+        {!isBrandLocked && (
+          <button
+            type="button"
             className={`bo-subtab ${subTab === 'looks' ? 'active' : ''}`}
             onClick={() => setSubTab('looks')}
           >
@@ -194,6 +204,15 @@ export function ContentModule({
           <Star size={15} /> Modération Avis ({scopedReviews.length})
         </button>
       </div>
+
+      {subTab === 'homepage' && !isBrandLocked && (
+        <PublicPageEditor
+          db={db}
+          adminFetch={adminFetch}
+          refreshDb={refreshDb}
+          notify={notify}
+        />
+      )}
 
       {subTab === 'looks' && !isBrandLocked && (
         <div className="bo-card">

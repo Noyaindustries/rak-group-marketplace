@@ -95,10 +95,14 @@ export function QuickViewModal({
               style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
             >
               <span>{product.sub}</span>
-              <RatingStars rating={product.rating} size={13} />
-              <span>
-                {product.rating.toString().replace('.', ',')} ({product.reviews} avis)
-              </span>
+              {product.reviews > 0 && (
+                <>
+                  <RatingStars rating={product.rating} size={13} />
+                  <span>
+                    {product.rating.toString().replace('.', ',')} ({product.reviews} avis)
+                  </span>
+                </>
+              )}
             </p>
 
             <div className="pdp-price" style={{ margin: '14px 0 6px' }}>

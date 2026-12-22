@@ -79,13 +79,6 @@ export async function PATCH(request: NextRequest) {
         0,
         nextCustomer.loyaltyPoints + Math.round(body.loyaltyDelta)
       );
-      if (nextCustomer.email.toLowerCase() === 'mireille.k@email.com') {
-        db.loyaltyPoints = nextCustomer.loyaltyPoints;
-      }
-    }
-
-    if (nextCustomer.email.toLowerCase() === 'mireille.k@email.com' && body.patch?.beautyProfile) {
-      db.beautyProfile = nextCustomer.beautyProfile;
     }
 
     db.customers[idx] = nextCustomer;

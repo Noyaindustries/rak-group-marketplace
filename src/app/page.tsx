@@ -24,6 +24,7 @@ import { RatingStars } from '@/components/RatingStars';
 import { ScrollReveal } from '@/components/ScrollReveal';
 import { resolveBrandIdentity } from '@/lib/branding';
 import { buildBrandMap, getActiveBrands, getBrandOrFallback } from '@/lib/brands';
+import { resolvePublicPageContent } from '@/lib/public-page';
 import { readDb } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,7 @@ export default async function HomePage() {
   const db = await readDb();
   const activeProducts = db.products.filter((p) => p.active !== false);
   const branding = resolveBrandIdentity(db.storeSettings);
+  const pageContent = resolvePublicPageContent(db.storeSettings);
   const activeBrands = getActiveBrands(db.brands);
   const brandMap = buildBrandMap(db.brands);
   const byId = new Map(db.products.map((p) => [p.id, p]));
@@ -39,30 +41,45 @@ export default async function HomePage() {
   const activeLooks = db.looks.filter((l) => l.active);
   const activeFlash = db.flashSales.find((f) => f.active);
   const publishedPosts = db.blogPosts.filter((p) => p.status === 'Publié').slice(0, 3);
+  const approvedReviews = db.reviews.filter((r) => r.status === 'Approuvé');
   const publicPromos = db.promotions
     .filter((p) => p.active && !p.code.startsWith('AVOIR-') && !p.code.startsWith('SAV-'))
     .slice(0, 3);
 
-  const stackItems = activeBrands
-    .map((brand) => {
-      const preferredId =
-        brand.id === 'hair'
-          ? 'h1'
-          : brand.id === 'essence'
-            ? 'e1'
-            : brand.id === 'sandale'
-              ? 's1'
-              : brand.id === 'epices'
-                ? 'p1'
-                : undefined;
-      const product =
-        (preferredId ? byId.get(preferredId) : undefined) ??
-        db.products.find((p) => p.brand === brand.id && p.active !== false);
-      return product ? { brand, product } : null;
-    })
-    .filter((entry): entry is { brand: (typeof activeBrands)[number]; product: (typeof db.products)[number] } =>
-      Boolean(entry)
-    );
+  const stackItems: Array<{
+    brand: (typeof activeBrands)[number];
+    product: (typeof db.products)[number];
+  }> = [];
+  const usedStackIds = new Set<string>();
+  for (const brand of activeBrands) {
+    const product = activeProducts.find((p) => p.brand === brand.id);
+    if (product) {
+      stackItems.push({ brand, product });
+      usedStackIds.add(product.id);
+    }
+  }
+  if (stackItems.length < 3) {
+    for (const product of activeProducts) {
+      if (stackItems.length >= 3) break;
+      if (!usedStackIds.has(product.id)) {
+        stackItems.push({
+          brand: getBrandOrFallback(product.brand, brandMap),
+          product,
+        });
+        usedStackIds.add(product.id);
+      }
+    }
+  }
+
+  const lookVisualProducts = activeProducts.slice(0, 3);
+  const tileCandidates = [
+    { id: 'e5', title: 'Coffrets à offrir', sub: "Rak'Essence" },
+    { id: 'p4', title: 'Coffrets 100 % BIO', sub: 'Vos Épices 100% BIO' },
+    { id: 's5', title: 'Séries limitées', sub: 'Mô Sandales · numérotées' },
+    { id: 'h5', title: 'Soins capillaires', sub: "Rak'hair · au quotidien" },
+  ]
+    .map((tile) => ({ ...tile, product: byId.get(tile.id) }))
+    .filter((t): t is typeof t & { product: NonNullable<typeof t.product> } => Boolean(t.product));
 
   const marqueeItems = [
     ...activeBrands.map((b) => `${b.name} · ${b.zone}`),
@@ -71,9 +88,15 @@ export default async function HomePage() {
     'Un compte · Un panier · Un paiement',
   ];
 
+  const promiseIcons = [UserCheck, ShoppingBag, CreditCard, MessageCircle] as const;
+
   return (
     <div>
-      <HeroBgCarousel stackItems={stackItems} banners={db.brandBanners} />
+      <HeroBgCarousel
+        stackItems={stackItems}
+        banners={db.brandBanners}
+        publicPage={pageContent}
+      />
 
       <div className="ux-marquee" aria-hidden="true">
         <div className="ux-marquee-track">
@@ -92,54 +115,23 @@ export default async function HomePage() {
           <div className="container">
             <div className="home-section-frame">
               <div className="promises">
-                <div className="promise">
-                  <div className="promise-media">
-                    <img src="/images/brands/essence.png" alt="Un compte unique Rak Group" />
-                    <div className="ic">
-                      <UserCheck size={20} />
+                {pageContent.promises.map((card, idx) => {
+                  const Icon = promiseIcons[idx] ?? Sparkles;
+                  return (
+                    <div key={idx} className="promise">
+                      <div className="promise-media">
+                        <img src={card.image} alt={card.title} />
+                        <div className="ic">
+                          <Icon size={20} />
+                        </div>
+                      </div>
+                      <div className="promise-body">
+                        <h4>{card.title}</h4>
+                        <p>{card.description}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="promise-body">
-                    <h4>Un compte unique</h4>
-                    <p>Vos commandes, favoris et profil beauté pour nos quatre marques.</p>
-                  </div>
-                </div>
-                <div className="promise">
-                  <div className="promise-media">
-                    <img src="/images/products/e5.png" alt="Un seul panier multi-univers" />
-                    <div className="ic">
-                      <ShoppingBag size={20} />
-                    </div>
-                  </div>
-                  <div className="promise-body">
-                    <h4>Un seul panier</h4>
-                    <p>Parfum, coiffure, sandales et épices bio réunis dans la même commande.</p>
-                  </div>
-                </div>
-                <div className="promise">
-                  <div className="promise-media">
-                    <img src="/images/brands/sandale.png" alt="Un seul paiement sécurisé" />
-                    <div className="ic">
-                      <CreditCard size={20} />
-                    </div>
-                  </div>
-                  <div className="promise-body">
-                    <h4>Un seul paiement</h4>
-                    <p>Mobile Money, Paiement à la livraison, Carte, PayPal ou 3× sans frais.</p>
-                  </div>
-                </div>
-                <div className="promise">
-                  <div className="promise-media">
-                    <img src="/images/brands/hair.png" alt="Service conseil attentif" />
-                    <div className="ic">
-                      <MessageCircle size={20} />
-                    </div>
-                  </div>
-                  <div className="promise-body">
-                    <h4>Un service attentif</h4>
-                    <p>Conseils personnalisés, suivi et après-vente simplifié.</p>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -148,8 +140,9 @@ export default async function HomePage() {
 
       <MaisonStatsBand
         productCount={activeProducts.length}
+        brandCount={activeBrands.length}
         lookDiscountPct={lookPct}
-        reviewsCount={2140 + db.reviews.length}
+        reviewsCount={approvedReviews.length}
       />
 
       <ScrollReveal variant="up">
@@ -158,17 +151,29 @@ export default async function HomePage() {
             <div className="home-section-frame">
               <div className="section-head">
                 <div>
-                  <div className="eyebrow">Nos {activeBrands.length} marques</div>
+                  <div className="eyebrow">
+                    {pageContent.universesEyebrow || `Nos ${activeBrands.length} marques`}
+                  </div>
                   <h2>
-                    {activeBrands.length} univers, <em>une même exigence</em>
+                    {pageContent.universesTitle || `${activeBrands.length} univers,`}
+                    {pageContent.universesTitleAccent ? (
+                      <>
+                        {' '}
+                        <em>{pageContent.universesTitleAccent}</em>
+                      </>
+                    ) : null}
                   </h2>
                 </div>
                 <p className="muted" style={{ maxWidth: 420 }}>
-                  Chaque marque a son identité et son savoir-faire. Toutes partagent{' '}
-                  {branding.showName && branding.fullName
-                    ? `l'exigence ${branding.fullName}`
-                    : 'la même exigence'}{' '}
-                  et un panier unique.
+                  {pageContent.universesSubtitle || (
+                    <>
+                      Chaque marque a son identité et son savoir-faire. Toutes partagent{' '}
+                      {branding.showName && branding.fullName
+                        ? `l'exigence ${branding.fullName}`
+                        : 'la même exigence'}{' '}
+                      et un panier unique.
+                    </>
+                  )}
                 </p>
               </div>
               <div className="universe-cards">
@@ -227,18 +232,20 @@ export default async function HomePage() {
               <div className="look-banner">
                 <div>
                   <div className="eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Sparkles size={12} /> Composer mon look
+                    <Sparkles size={12} /> {pageContent.lookBannerEyebrow}
                   </div>
                   <h2>
-                    Votre look complet, <em>en une commande.</em>
+                    {pageContent.lookBannerTitle}
+                    {pageContent.lookBannerTitleAccent ? (
+                      <>
+                        {' '}
+                        <em>{pageContent.lookBannerTitleAccent}</em>
+                      </>
+                    ) : null}
                   </h2>
-                  <p>
-                    Choisissez votre coiffure, votre parfum et vos chaussures. Dès qu&apos;un article de
-                    chaque marque est dans votre panier, profitez de{' '}
-                    <b style={{ color: '#fff' }}>−{lookPct} % automatiquement</b>.
-                  </p>
+                  <p>{pageContent.lookBannerDesc}</p>
                   <Link className="btn btn-gold" href="/look">
-                    Je compose mon look <ArrowRight size={17} />
+                    {pageContent.lookBannerCta} <ArrowRight size={17} />
                   </Link>
                   <div className="look-presets-bar">
                     {activeLooks.map((look) => (
@@ -249,13 +256,23 @@ export default async function HomePage() {
                   </div>
                 </div>
                 <div className="look-visual">
-                  {[
-                    { p: byId.get('h1')!, z: 'La tête' },
-                    { p: byId.get('e2')!, z: 'Le sillage' },
-                    { p: byId.get('s5')!, z: 'Les pieds' },
-                  ].map(({ p, z }) => {
+                  {[0, 1, 2].map((idx) => {
+                    const customImg = pageContent.lookBannerImages[idx];
+                    if (customImg) {
+                      return (
+                        <div
+                          key={`custom-lv-${idx}`}
+                          className="lv"
+                          style={{ background: 'linear-gradient(180deg, #F7EDE2, #E9D4BD)' }}
+                        >
+                          <img src={customImg} alt="" className="prod-photo" />
+                        </div>
+                      );
+                    }
+                    const p = lookVisualProducts[idx];
                     if (!p) return null;
-                    const bg = p.bg ?? getBrandOrFallback(p.brand, brandMap).bg;
+                    const b = getBrandOrFallback(p.brand, brandMap);
+                    const bg = p.bg ?? b.bg;
                     return (
                       <div
                         key={p.id}
@@ -263,7 +280,7 @@ export default async function HomePage() {
                         style={{ background: `linear-gradient(180deg, ${bg[0]}, ${bg[1]})` }}
                       >
                         <ProductArt product={p} />
-                        <span className="lv-caption">{z}</span>
+                        <span className="lv-caption">{b.zone}</span>
                       </div>
                     );
                   })}
@@ -275,7 +292,7 @@ export default async function HomePage() {
       </ScrollReveal>
 
       <ScrollReveal variant="up">
-        <HomeInteractiveShowcase products={activeProducts} />
+        <HomeInteractiveShowcase products={activeProducts} publicPage={pageContent} />
       </ScrollReveal>
 
       <LimitedEditionsSpotlight products={activeProducts} />
@@ -321,151 +338,130 @@ export default async function HomePage() {
         </ScrollReveal>
       )}
 
-      <SavoirFaireBentoSection />
+      <SavoirFaireBentoSection publicPage={pageContent} />
 
-      <ScrollReveal variant="up">
-        <section className="home-section-slot">
-          <div className="container">
-            <div className="home-section-frame">
-              <div className="section-head">
-                <div>
-                  <div className="eyebrow">Pour chaque moment</div>
-                  <h2>
-                    Offrir, essayer, <em>se distinguer</em>
-                  </h2>
-                </div>
-              </div>
-              <div className="tiles">
-                {[
-                  { id: 'e5', title: 'Coffrets à offrir', sub: "Rak'Essence" },
-                  { id: 'p4', title: 'Coffrets 100 % BIO', sub: 'Vos Épices 100% BIO' },
-                  { id: 's5', title: 'Séries limitées', sub: 'Mô Sandales · numérotées' },
-                  { id: 'h5', title: 'Soins capillaires', sub: "Rak'hair · au quotidien" },
-                ].map((tile) => {
-                  const p = byId.get(tile.id);
-                  if (!p) return null;
-                  const bg = p.bg ?? getBrandOrFallback(p.brand, brandMap).bg;
-                  return (
-                    <Link key={tile.id} href={`/produits/${tile.id}`} className="tile">
-                      <div
-                        className="ta"
-                        style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
-                      >
-                        <ProductArt product={p} />
-                      </div>
-                      <div>
-                        <b>{tile.title}</b>
-                        <small>{tile.sub}</small>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </section>
-      </ScrollReveal>
-
-      <ScrollReveal variant="up">
-        <section className="home-section-slot">
-          <div className="container">
-            <div className="home-section-frame">
-              <div className="section-head">
-                <div>
-                  <div className="eyebrow">Avis vérifiés</div>
-                  <h2>
-                    Elles ont composé <em>leur allure</em>
-                  </h2>
-                </div>
-                <span className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <RatingStars rating={5} /> 4,8/5 · 2 140 avis
-                </span>
-              </div>
-              <div className="testis">
-                <div className="testi">
-                  <div className="testi-head">
-                    <span className="testi-avatar">MK</span>
-                    <div>
-                      <RatingStars rating={5} />
-                      <div style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }} className="muted">
-                        <Check size={12} color="#2F6B5E" /> Achat vérifié · Look Mariage
-                      </div>
-                    </div>
-                  </div>
-                  <q>
-                    Perruque, parfum et sandales pour mon mariage, tout en une commande et livré à temps.
-                    Un vrai soulagement.
-                  </q>
-                  <Link href="/produits/h1" className="testi-product">
-                    <img src="/images/products/h1.png" alt="Lace Front Body Wave" />
-                    <div>
-                      <span>Pièce portée</span>
-                      <b>Lace Front Body Wave</b>
-                    </div>
-                  </Link>
-                  <div className="who">
-                    <b>Mireille K.</b> · Abidjan
+      {tileCandidates.length > 0 && (
+        <ScrollReveal variant="up">
+          <section className="home-section-slot">
+            <div className="container">
+              <div className="home-section-frame">
+                <div className="section-head">
+                  <div>
+                    <div className="eyebrow">Pour chaque moment</div>
+                    <h2>
+                      Offrir, essayer, <em>se distinguer</em>
+                    </h2>
                   </div>
                 </div>
-                <div className="testi">
-                  <div className="testi-head">
-                    <span className="testi-avatar">GA</span>
-                    <div>
-                      <RatingStars rating={5} />
-                      <div style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }} className="muted">
-                        <Check size={12} color="#2F6B5E" /> Achat vérifié · Rak Hair
-                      </div>
-                    </div>
-                  </div>
-                  <q>
-                    Les fiches sont très claires : longueur, densité, texture… J’ai reçu exactement ce
-                    que j’imaginais.
-                  </q>
-                  <Link href="/produits/h2" className="testi-product">
-                    <img src="/images/products/h2.png" alt="Carré Plongeant Soyeux" />
-                    <div>
-                      <span>Pièce portée</span>
-                      <b>Carré Plongeant Soyeux</b>
-                    </div>
-                  </Link>
-                  <div className="who">
-                    <b>Grâce A.</b> · Dakar
-                  </div>
-                </div>
-                <div className="testi">
-                  <div className="testi-head">
-                    <span className="testi-avatar">NL</span>
-                    <div>
-                      <RatingStars rating={5} />
-                      <div style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }} className="muted">
-                        <Check size={12} color="#2F6B5E" /> Achat vérifié · Rak&apos;Essence
-                      </div>
-                    </div>
-                  </div>
-                  <q>
-                    Le pack découverte puis le coffret pour ma mère : emballage magnifique, message
-                    personnalisé inclus.
-                  </q>
-                  <Link href="/produits/e5" className="testi-product">
-                    <img src="/images/products/e5.png" alt="Coffret Signature" />
-                    <div>
-                      <span>Pièce offerte</span>
-                      <b>Coffret Signature</b>
-                    </div>
-                  </Link>
-                  <div className="who">
-                    <b>Nadia L.</b> · Paris
-                  </div>
+                <div className="tiles">
+                  {tileCandidates.map((tile) => {
+                    const bg = tile.product.bg ?? getBrandOrFallback(tile.product.brand, brandMap).bg;
+                    return (
+                      <Link key={tile.id} href={`/produits/${tile.id}`} className="tile">
+                        <div
+                          className="ta"
+                          style={{ background: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})` }}
+                        >
+                          <ProductArt product={tile.product} />
+                        </div>
+                        <div>
+                          <b>{tile.title}</b>
+                          <small>{tile.sub}</small>
+                        </div>
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
             </div>
-          </div>
-        </section>
-      </ScrollReveal>
+          </section>
+        </ScrollReveal>
+      )}
+
+      {approvedReviews.length > 0 && (
+        <ScrollReveal variant="up">
+          <section className="home-section-slot">
+            <div className="container">
+              <div className="home-section-frame">
+                <div className="section-head">
+                  <div>
+                    <div className="eyebrow">Avis vérifiés</div>
+                    <h2>
+                      Elles ont composé <em>leur allure</em>
+                    </h2>
+                  </div>
+                  <span className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <RatingStars
+                      rating={
+                        Math.round(
+                          (approvedReviews.reduce((s, r) => s + r.rating, 0) /
+                            approvedReviews.length) *
+                            10
+                        ) / 10
+                      }
+                    />{' '}
+                    {approvedReviews.length} avis vérifié{approvedReviews.length > 1 ? 's' : ''}
+                  </span>
+                </div>
+                <div className="testis">
+                  {approvedReviews.slice(0, 3).map((rev) => {
+                    const prod = byId.get(rev.productId);
+                    const b = getBrandOrFallback(rev.brand, brandMap);
+                    const revInitials =
+                      rev.authorName
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .map((part) => part[0])
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase() || 'RK';
+                    return (
+                      <div key={rev.id} className="testi">
+                        <div className="testi-head">
+                          <span className="testi-avatar">{revInitials}</span>
+                          <div>
+                            <RatingStars rating={rev.rating} />
+                            <div
+                              style={{
+                                fontSize: 12,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                marginTop: 2,
+                              }}
+                              className="muted"
+                            >
+                              <Check size={12} color="#2F6B5E" /> Achat vérifié · {b.name}
+                            </div>
+                          </div>
+                        </div>
+                        <q>{rev.comment}</q>
+                        {prod && (
+                          <Link href={`/produits/${prod.id}`} className="testi-product">
+                            <img src={prod.image || '/images/products/e1.png'} alt={prod.name} />
+                            <div>
+                              <span>Pièce portée</span>
+                              <b>{prod.name}</b>
+                            </div>
+                          </Link>
+                        )}
+                        <div className="who">
+                          <b>{rev.authorName}</b>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+        </ScrollReveal>
+      )}
 
       <PrivilegeClubAndFaqSection
         loyaltyFcfaPerPoint={db.storeSettings.loyaltyFcfaPerPoint}
         lookDiscountPct={lookPct}
+        publicPage={pageContent}
       />
 
       {publishedPosts.length > 0 && (

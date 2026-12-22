@@ -232,26 +232,26 @@ export function AccountClient({
   const [addrFormOpen, setAddrFormOpen] = useState(false);
   const [newAddr, setNewAddr] = useState({
     label: 'Domicile',
-    fullName: authUser?.fullName ?? 'Mireille Kouassi',
+    fullName: authUser?.fullName ?? '',
     street: '',
-    zip: '01 BP',
+    zip: '',
     city: authUser?.city ?? 'Abidjan',
     country: "Côte d'Ivoire",
-    phone: authUser?.phone ?? '+225 07 12 34 56 78',
+    phone: authUser?.phone ?? '',
     isDefault: false,
   });
 
   // Security / Identity info state
   const [identityForm, setIdentityForm] = useState({
-    fullName: authUser?.fullName ?? 'Mireille Kouassi',
-    phone: authUser?.phone ?? '+225 07 12 34 56 78',
+    fullName: authUser?.fullName ?? '',
+    phone: authUser?.phone ?? '',
     city: authUser?.city ?? 'Abidjan',
   });
   useEffect(() => {
     if (authUser) {
       setIdentityForm({
         fullName: authUser.fullName,
-        phone: authUser.phone || '+225 07 12 34 56 78',
+        phone: authUser.phone || '',
         city: authUser.city || 'Abidjan',
       });
     }
@@ -260,19 +260,21 @@ export function AccountClient({
   // SAV Form
   const [savForm, setSavForm] = useState({
     orderNo: initialOrders[0]?.no ?? '',
-    itemName: initialOrders[0]?.items[0]?.name ?? 'Mule Ayo',
+    itemName: initialOrders[0]?.items[0]?.name ?? '',
     type: 'Échange de pointure (gratuit)',
     reason: 'Taille trop petite',
     comment: '',
   });
 
-  const displayName = authUser?.fullName ?? identityForm.fullName;
-  const initials = displayName
-    .split(' ')
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
+  const displayName = authUser?.fullName || identityForm.fullName || 'Espace Cliente';
+  const initials =
+    displayName
+      .split(' ')
+      .filter(Boolean)
+      .map((p) => p[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase() || 'RK';
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const favProducts = useMemo(
@@ -527,7 +529,7 @@ export function AccountClient({
       exportedAt: new Date().toISOString(),
       account: {
         fullName: displayName,
-        email: authUser?.email ?? 'mireille.kouassi@example.com',
+        email: authUser?.email ?? '',
         phone: identityForm.phone,
         city: identityForm.city,
         loyaltyPoints,
@@ -686,7 +688,7 @@ export function AccountClient({
               </div>
               <h1>Bonjour, {displayName}</h1>
               <p>
-                {authUser ? authUser.email : 'mireille.kouassi@example.com'} ·{' '}
+                {authUser ? authUser.email : 'Connectez-vous pour synchroniser votre compte'} ·{' '}
                 {identityForm.city} · Un compte unique pour Rak&apos;Essence, Rak&apos;hair, Mô
                 Sandales et Vos Épices 100% BIO
               </p>
@@ -1800,7 +1802,8 @@ export function AccountClient({
                       <label>Adresse e-mail</label>
                       <input
                         disabled
-                        value={authUser ? authUser.email : 'mireille.kouassi@example.com'}
+                        value={authUser ? authUser.email : ''}
+                        placeholder="Non renseigné"
                         style={{ opacity: 0.72, cursor: 'not-allowed' }}
                       />
                     </div>

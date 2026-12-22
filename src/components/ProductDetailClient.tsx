@@ -248,13 +248,21 @@ export function ProductDetailClient({
           <div className="pdp-sub">{product.sub}</div>
 
           <div className="rating-row">
-            <RatingStars rating={product.rating} />
-            <span>
-              {product.rating.toString().replace('.', ',')} ·{' '}
+            {product.reviews > 0 || dbReviews.length > 0 ? (
+              <>
+                <RatingStars rating={product.rating} />
+                <span>
+                  {product.rating.toString().replace('.', ',')} ·{' '}
+                  <button type="button" className="link" onClick={() => setTab('reviews')}>
+                    {Math.max(product.reviews, dbReviews.length)} avis vérifiés
+                  </button>
+                </span>
+              </>
+            ) : (
               <button type="button" className="link" onClick={() => setTab('reviews')}>
-                {product.reviews} avis vérifiés
+                Aucun avis pour le moment · Donner votre avis
               </button>
-            </span>
+            )}
           </div>
 
           <div className="pdp-price">
@@ -826,17 +834,30 @@ export function ProductDetailClient({
                   ))}
                 </div>
 
-                {[
-                  ...dbReviews.map((r) => ({
-                    n: r.authorName,
-                    r: r.rating,
-                    t: r.comment,
-                    reply: r.reply,
-                  })),
-                  ...(REVIEWS_BY_BRAND[product.brand] ?? []).map((r) => ({ ...r, reply: undefined })),
-                ]
-                  .filter((r) => ratingFilter === 'all' || r.r === ratingFilter)
-                  .map((r, idx) => (
+                {(() => {
+                  const combinedReviews = [
+                    ...dbReviews.map((r) => ({
+                      n: r.authorName,
+                      r: r.rating,
+                      t: r.comment,
+                      reply: r.reply,
+                    })),
+                    ...(REVIEWS_BY_BRAND[product.brand] ?? []).map((r) => ({
+                      ...r,
+                      reply: undefined,
+                    })),
+                  ].filter((r) => ratingFilter === 'all' || r.r === ratingFilter);
+
+                  if (combinedReviews.length === 0) {
+                    return (
+                      <p className="muted" style={{ padding: '14px 0', fontSize: 14 }}>
+                        Aucun avis publié pour ce produit. Soyez la première à partager votre
+                        expérience ci-dessous.
+                      </p>
+                    );
+                  }
+
+                  return combinedReviews.map((r, idx) => (
                     <div key={`${r.n}-${idx}`} className="review">
                       <RatingStars rating={r.r} /> <b style={{ marginLeft: 6 }}>{r.n}</b>
                       <span className="verified" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
@@ -857,7 +878,8 @@ export function ProductDetailClient({
                         </div>
                       )}
                     </div>
-                  ))}
+                  ));
+                })()}
                 <form
                   className="form-card"
                   style={{ marginTop: 18, padding: 18 }}
