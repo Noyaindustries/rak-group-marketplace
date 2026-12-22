@@ -168,7 +168,7 @@ export async function POST(request: NextRequest) {
       }
 
       const shipId: ShippingId = body.shipId ?? 'domicile';
-      const payId: PaymentId = body.payId ?? 'card';
+      const payId: PaymentId = body.payId ?? 'orange-money';
       const customPayMethod = (db.storeSettings.paymentMethods ?? []).find((m) => m.id === payId);
       const isCodOrder =
         Boolean(body.isCod) ||
@@ -227,7 +227,7 @@ export async function POST(request: NextRequest) {
           ? `Paiement à la livraison (${codModeMeta.shortLabel})`
           : PAYMENT_OPTIONS.find((p) => p.id === payId)?.t ||
             customPayMethod?.name ||
-            'Carte bancaire');
+            'Orange Money');
       const customerName = body.customerName?.trim() || 'Mireille Kouassi';
       const email = body.email?.trim() || 'mireille.k@email.com';
 

@@ -6,14 +6,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Banknote,
   Check,
-  CreditCard,
   Gift,
   MapPin,
   Package,
   Phone,
-  RefreshCw,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Store,
   Truck,
@@ -35,6 +32,7 @@ import {
 import type {
   CodPaymentMode,
   PaymentId,
+  PaymentMethodConfig,
   Product,
   Promotion,
   ShippingId,
@@ -62,34 +60,57 @@ export function CheckoutClient({
   const { cart, clearCart, notify, brandMap, storeSettings, authUser } = useMarketplace();
   const effSettings = storeSettings ?? settings;
   const configuredMethods = resolvePaymentMethods(effSettings);
-  const activePayMethods = configuredMethods.filter((m) => m.active);
-  const momoMethods = activePayMethods.filter((m) => m.category === 'momo');
-  const momoOperators =
-    momoMethods.length > 0
-      ? momoMethods.map((m) => m.name)
-      : ['Orange Money', 'Wave', 'MTN MoMo', 'Moov Money'];
 
+  const orangeConfig: PaymentMethodConfig = configuredMethods.find(
+    (m) => m.id === 'orange-money'
+  ) ?? {
+    id: 'orange-money',
+    name: 'Orange Money',
+    description: 'Paiement mobile Orange Money instantané',
+    category: 'momo',
+    icon: 'orange-money',
+    accentColor: '#FF6600',
+    active: true,
+  };
+  const waveConfig: PaymentMethodConfig = configuredMethods.find((m) => m.id === 'wave') ?? {
+    id: 'wave',
+    name: 'Wave',
+    description: 'Paiement mobile Wave instantané',
+    category: 'momo',
+    icon: 'wave',
+    accentColor: '#1DC4FF',
+    active: true,
+  };
   const cashDeliveryConfig = configuredMethods.find((m) => m.id === 'cash-delivery');
   const isCodAvailable =
     (effSettings?.codEnabled ?? true) &&
     (cashDeliveryConfig ? cashDeliveryConfig.active : true);
   const codMaxAmount = effSettings?.codMaxAmount ?? 0;
+  const codBadgeConfig: PaymentMethodConfig = cashDeliveryConfig ?? {
+    id: 'cash-delivery',
+    name: 'Paiement à la livraison',
+    description: 'Espèces, Orange Money ou Wave à la réception du colis',
+    category: 'cash',
+    icon: 'cash',
+    accentColor: '#2F6B5E',
+    active: true,
+  };
+  const checkoutBadgeMethods: PaymentMethodConfig[] = [
+    { ...orangeConfig, active: true },
+    { ...waveConfig, active: true },
+    ...(isCodAvailable ? [{ ...codBadgeConfig, active: true }] : []),
+  ];
 
   const visiblePaymentOptions = PAYMENT_OPTIONS.filter(
     (opt) => opt.id !== 'cod' || isCodAvailable
   );
-
-  const extraCheckoutMethods = activePayMethods.filter(
-    (m) =>
-      (m.category === 'cash' && m.id !== 'cash-delivery') ||
-      m.category === 'bank' ||
-      (m.category === 'wallet' && m.id !== 'paypal' && m.id !== 'apple-pay') ||
-      (m.category === 'card' && m.id !== 'visa' && m.id !== 'mastercard')
+  const checkoutCodModes = COD_PAYMENT_MODES.filter(
+    (m) => m.id === 'cash' || m.id === 'momo_delivery'
   );
 
   const [shipId, setShipId] = useState<ShippingId>(initialShipId);
-  const [payId, setPayId] = useState<PaymentId>('momo');
-  const [momoOperator, setMomoOperator] = useState(momoOperators[0] ?? 'Orange Money');
+  const [payId, setPayId] = useState<PaymentId>('orange-money');
+  const [momoPhone, setMomoPhone] = useState('+225 07 12 34 56 78');
   const [codMode, setCodMode] = useState<CodPaymentMode>('cash');
   const [deliveryNote, setDeliveryNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -109,17 +130,16 @@ export function CheckoutClient({
     country: "Côte d'Ivoire",
   });
   const prefilledForUserRef = useRef<string | null>(null);
+  const momoPhoneEditedRef = useRef(false);
   const cgvRef = useRef<HTMLLabelElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
-      const savedPay = localStorage.getItem('rak_preferred_pay') as PaymentId | null;
-      if (
-        savedPay &&
-        visiblePaymentOptions.some((o) => o.id === savedPay)
-      ) {
-        setPayId(savedPay);
+      const rawSavedPay = localStorage.getItem('rak_preferred_pay') as PaymentId | null;
+      const normalizedPay = rawSavedPay === 'momo' ? 'orange-money' : rawSavedPay;
+      if (normalizedPay && visiblePaymentOptions.some((o) => o.id === normalizedPay)) {
+        setPayId(normalizedPay);
       }
     } catch {
       // ignore storage errors
@@ -129,7 +149,7 @@ export function CheckoutClient({
 
   useEffect(() => {
     if (payId === 'cod' && !isCodAvailable) {
-      setPayId('momo');
+      setPayId('orange-money');
     }
   }, [payId, isCodAvailable]);
 
@@ -147,14 +167,13 @@ export function CheckoutClient({
       lastName: lastName || prev.lastName,
       city: authUser.city || prev.city,
     }));
+    if (!momoPhoneEditedRef.current && authUser.phone) {
+      setMomoPhone(authUser.phone);
+    }
   }, [authUser]);
 
   const byId = new Map(products.map((p) => [p.id, p]));
-  const selectedExtraMethod = extraCheckoutMethods.find((m) => m.id === payId);
-  const isCodSelected =
-    payId === 'cod' ||
-    payId === 'cash-delivery' ||
-    selectedExtraMethod?.category === 'cash';
+  const isCodSelected = payId === 'cod';
 
   const totals = calculateTotals(cart, byId, {
     shipId,
@@ -220,7 +239,16 @@ export function CheckoutClient({
         return;
       }
       if (codExceedsCeiling) {
-        const msg = `Le paiement à la livraison est limité à ${formatFcfa(codMaxAmount)}. Choisissez Mobile Money, Carte bancaire ou 3× sans frais.`;
+        const msg = `Le paiement à la livraison est limité à ${formatFcfa(codMaxAmount)}. Veuillez choisir Orange Money ou Wave pour ce montant.`;
+        setSubmitError(msg);
+        notify(msg);
+        return;
+      }
+    } else {
+      const compactMomoPhone = (momoPhone || form.phone).replace(/\s+/g, '');
+      if (compactMomoPhone.length < 8) {
+        const methodName = payId === 'wave' ? 'Wave' : 'Orange Money';
+        const msg = `Veuillez indiquer un numéro ${methodName} valide (min. 8 chiffres).`;
         setSubmitError(msg);
         notify(msg);
         return;
@@ -238,14 +266,13 @@ export function CheckoutClient({
 
     setSubmitting(true);
     try {
-      const codModeEntry = COD_PAYMENT_MODES.find((m) => m.id === codMode) ?? COD_PAYMENT_MODES[0];
-      const payLabel = selectedExtraMethod
-        ? selectedExtraMethod.name
-        : payId === 'cod'
+      const codModeEntry = checkoutCodModes.find((m) => m.id === codMode) ?? checkoutCodModes[0];
+      const payLabel =
+        payId === 'cod'
           ? `Paiement à la livraison (${codModeEntry.shortLabel})`
-          : payId === 'momo'
-            ? `Mobile Money (${momoOperator})`
-            : PAYMENT_OPTIONS.find((p) => p.id === payId)?.t;
+          : payId === 'wave'
+            ? 'Wave'
+            : 'Orange Money';
 
       const res = await fetch('/api/orders', {
         method: 'POST',
@@ -299,11 +326,9 @@ export function CheckoutClient({
   };
 
   const payIcon = (id: PaymentId) => {
-    if (id === 'cod') return <Banknote size={18} />;
-    if (id === 'card') return <CreditCard size={18} />;
-    if (id === 'paypal') return <ShieldCheck size={18} />;
-    if (id === 'momo') return <Smartphone size={18} />;
-    return <RefreshCw size={18} />;
+    if (id === 'cod') return <PaymentMethodIcon method={codBadgeConfig} />;
+    if (id === 'wave') return <PaymentMethodIcon method={waveConfig} />;
+    return <PaymentMethodIcon method={orangeConfig} />;
   };
 
   const configuredCodFee = shipId === 'boutique' ? 0 : Math.max(0, effSettings?.codFee ?? 0);
@@ -355,7 +380,13 @@ export function CheckoutClient({
                   ref={phoneInputRef}
                   required={isCodSelected}
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(e) => {
+                    const nextPhone = e.target.value;
+                    setForm({ ...form, phone: nextPhone });
+                    if (!momoPhoneEditedRef.current) {
+                      setMomoPhone(nextPhone);
+                    }
+                  }}
                   placeholder="+225 07 00 00 00 00"
                 />
               </div>
@@ -561,7 +592,7 @@ export function CheckoutClient({
                               : 'Comment souhaitez-vous régler à la réception ?'}
                           </label>
                           <div className="momo-grid">
-                            {COD_PAYMENT_MODES.map((m) => (
+                            {checkoutCodModes.map((m) => (
                               <button
                                 key={m.id}
                                 type="button"
@@ -573,7 +604,7 @@ export function CheckoutClient({
                             ))}
                           </div>
                           <p className="hint" style={{ marginTop: 4 }}>
-                            {COD_PAYMENT_MODES.find((m) => m.id === codMode)?.desc}
+                            {checkoutCodModes.find((m) => m.id === codMode)?.desc}
                           </p>
                         </div>
 
@@ -613,95 +644,33 @@ export function CheckoutClient({
                         {codExceedsCeiling && (
                           <div className="err" role="alert">
                             Le paiement à la livraison est disponible jusqu&apos;à{' '}
-                            <b>{formatFcfa(codMaxAmount)}</b>. Veuillez choisir Mobile Money, Carte
-                            bancaire ou 3× sans frais pour ce montant.
+                            <b>{formatFcfa(codMaxAmount)}</b>. Veuillez choisir Orange Money ou
+                            Wave pour ce montant.
                           </div>
                         )}
                       </div>
                     )}
-                    {opt.id === 'card' && (
-                      <div className="fields">
-                        <div className="field full">
-                          <label>Numéro de carte</label>
-                          <input defaultValue="4242 4242 4242 4242" />
-                        </div>
+                    {(opt.id === 'orange-money' || opt.id === 'wave') && (
+                      <div style={{ display: 'grid', gap: 8 }}>
                         <div className="field">
-                          <label>Expiration</label>
-                          <input defaultValue="09 / 28" />
+                          <label>Numéro {opt.t}</label>
+                          <input
+                            type="tel"
+                            required
+                            value={momoPhone}
+                            onChange={(e) => {
+                              momoPhoneEditedRef.current = true;
+                              setMomoPhone(e.target.value);
+                            }}
+                            placeholder="+225 07 00 00 00 00"
+                          />
                         </div>
-                        <div className="field">
-                          <label>CVC</label>
-                          <input defaultValue="123" />
-                        </div>
+                        <p className="hint" style={{ marginTop: 0 }}>
+                          Validation mobile sécurisée via {opt.t} à la confirmation de votre
+                          commande.
+                        </p>
                       </div>
                     )}
-                    {opt.id === 'paypal' && (
-                      <p className="hint">
-                        Redirection sécurisée vers PayPal à la validation de la commande.
-                      </p>
-                    )}
-                    {opt.id === 'momo' && (
-                      <div>
-                        <label style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>
-                          Choisissez votre opérateur Mobile Money
-                        </label>
-                        <div className="momo-grid">
-                          {momoOperators.map((op) => (
-                            <button
-                              key={op}
-                              type="button"
-                              className={`momo-op ${momoOperator === op ? 'active' : ''}`}
-                              onClick={() => setMomoOperator(op)}
-                            >
-                              {op}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="field">
-                          <label>Numéro {momoOperator}</label>
-                          <input defaultValue="+225 07 00 00 00 00" />
-                        </div>
-                      </div>
-                    )}
-                    {opt.id === 'x3' && (
-                      <p className="hint">
-                        3 mensualités sans frais de <b>{formatFcfa(totals.total / 3)}</b>.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {extraCheckoutMethods.map((method) => (
-              <div key={method.id}>
-                <label className={`radio-card ${payId === method.id ? 'active' : ''}`}>
-                  <input
-                    type="radio"
-                    name="pay"
-                    checked={payId === method.id}
-                    onChange={() => {
-                      setPayId(method.id);
-                      setSubmitError(null);
-                    }}
-                  />
-                  <span className="rc-ic">
-                    <PaymentMethodIcon method={method} />
-                  </span>
-                  <div>
-                    <b style={{ display: 'block', fontSize: 14.5 }}>{method.name}</b>
-                    <small className="muted">{method.description}</small>
-                  </div>
-                </label>
-                {payId === method.id && (
-                  <div style={{ padding: '8px 4px 12px' }}>
-                    <p className="hint">
-                      {method.category === 'cash'
-                        ? 'Réglez directement à la remise de votre colis (espèces, Mobile Money ou TPE).'
-                        : method.category === 'bank'
-                          ? 'Les coordonnées bancaires (IBAN / RIB) vous seront affichées dès la confirmation.'
-                          : `Règlement sécurisé via ${method.name} à la validation de votre commande.`}
-                    </p>
                   </div>
                 )}
               </div>
@@ -749,7 +718,12 @@ export function CheckoutClient({
               J&apos;accepte les conditions générales de vente
             </label>
             <div style={{ marginTop: 14 }}>
-              <PaymentSecurityBadges variant="light" showHeader showTrustRow />
+              <PaymentSecurityBadges
+                variant="light"
+                showHeader
+                showTrustRow
+                methods={checkoutBadgeMethods}
+              />
             </div>
           </div>
         </form>
@@ -878,10 +852,14 @@ export function CheckoutClient({
           <div className="secure">
             {isCodSelected
               ? 'Aucun débit aujourd’hui · Règlement uniquement à la remise du colis'
-              : `Un seul paiement pour ${Math.max(1, totals.brands.length)} marque${totals.brands.length > 1 ? 's' : ''} · SSL · 3-D Secure`}
+              : `Un seul paiement pour ${Math.max(1, totals.brands.length)} marque${totals.brands.length > 1 ? 's' : ''} · SSL 256-bit · Paiement mobile sécurisé`}
           </div>
           <div style={{ marginTop: 10 }}>
-            <PaymentSecurityBadges variant="compact" showHeader={false} />
+            <PaymentSecurityBadges
+              variant="compact"
+              showHeader={false}
+              methods={checkoutBadgeMethods}
+            />
           </div>
         </aside>
       </div>

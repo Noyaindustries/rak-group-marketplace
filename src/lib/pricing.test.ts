@@ -62,7 +62,7 @@ describe('Rak Group business rules (FCFA)', () => {
   });
 
   it('supports cash on delivery options and optional COD fees cleanly', () => {
-    expect(PAYMENT_OPTIONS.some((o) => o.id === 'cod')).toBe(true);
+    expect(PAYMENT_OPTIONS.map((o) => o.id)).toEqual(['orange-money', 'wave', 'cod']);
     expect(COD_PAYMENT_MODES.map((m) => m.id)).toEqual(['cash', 'momo_delivery', 'tpe_delivery']);
 
     const items = [{ key: 'e1|50ml', id: 'e1', label: '50 ml', price: 35000, qty: 1 }];

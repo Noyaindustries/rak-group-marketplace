@@ -215,10 +215,11 @@ export function AccountClient({
   const [redeeming, setRedeeming] = useState(false);
 
   // Preferred payment stored client-side after mount
-  const [preferredPay, setPreferredPay] = useState<PaymentId>('momo');
+  const [preferredPay, setPreferredPay] = useState<PaymentId>('orange-money');
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('rak_preferred_pay') as PaymentId | null;
+      const rawSaved = localStorage.getItem('rak_preferred_pay') as PaymentId | null;
+      const saved = rawSaved === 'momo' ? 'orange-money' : rawSaved;
       if (saved && PAYMENT_OPTIONS.some((o) => o.id === saved)) {
         setPreferredPay(saved);
       }
@@ -1711,7 +1712,7 @@ export function AccountClient({
                     <h2>Moyen de paiement favori</h2>
                   </div>
                   <span className="pill green">
-                    <ShieldCheck size={12} /> 3-D Secure &amp; Mobile Money
+                    <ShieldCheck size={12} /> Mobile Money &amp; Livraison
                   </span>
                 </div>
 

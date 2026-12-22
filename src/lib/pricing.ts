@@ -48,15 +48,21 @@ export const SHIPPING_OPTIONS = [
 ];
 
 export const PAYMENT_OPTIONS = [
-  { id: 'momo' as const, t: 'Mobile Money', d: 'Orange Money, Wave, MTN MoMo' },
+  {
+    id: 'orange-money' as const,
+    t: 'Orange Money',
+    d: 'Paiement mobile Orange Money instantané',
+  },
+  {
+    id: 'wave' as const,
+    t: 'Wave',
+    d: 'Paiement mobile Wave instantané',
+  },
   {
     id: 'cod' as const,
     t: 'Paiement à la livraison',
-    d: 'Espèces, Mobile Money ou TPE à la réception du colis',
+    d: 'Espèces, Orange Money ou Wave à la réception du colis',
   },
-  { id: 'card' as const, t: 'Carte bancaire', d: 'Visa, Mastercard · 3-D Secure' },
-  { id: 'paypal' as const, t: 'PayPal', d: 'Redirection sécurisée' },
-  { id: 'x3' as const, t: 'Paiement en 3× sans frais', d: 'À partir de 60 000 FCFA' },
 ];
 
 export const COD_PAYMENT_MODES = [
@@ -68,9 +74,9 @@ export const COD_PAYMENT_MODES = [
   },
   {
     id: 'momo_delivery' as const,
-    label: 'Mobile Money à la réception',
-    shortLabel: 'Mobile Money à la remise',
-    desc: 'Wave, Orange Money ou MTN MoMo devant le livreur',
+    label: 'Orange Money / Wave à la réception',
+    shortLabel: 'Orange Money / Wave à la remise',
+    desc: 'Réglez par Orange Money ou Wave devant le livreur à la remise du colis',
   },
   {
     id: 'tpe_delivery' as const,

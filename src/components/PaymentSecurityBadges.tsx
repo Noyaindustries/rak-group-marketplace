@@ -298,6 +298,7 @@ export function PaymentSecurityBadges({
     variant === 'dark' ? 'is-dark' : variant === 'compact' ? 'is-compact' : 'is-light';
 
   const resolved = (methods ?? resolvePaymentMethods(storeSettings)).filter((m) => m.active);
+  const hasCard = resolved.some((m) => m.category === 'card');
   if (resolved.length === 0 && !showHeader) return null;
 
   return (
@@ -335,7 +336,7 @@ export function PaymentSecurityBadges({
             <Lock size={11} /> Données chiffrées
           </span>
           <span>•</span>
-          <span>3-D Secure</span>
+          <span>{hasCard ? '3-D Secure' : 'Validation mobile sécurisée'}</span>
           <span>•</span>
           <span>1 seul règlement multi-marques</span>
         </div>
